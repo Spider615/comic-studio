@@ -1,0 +1,5 @@
+# 这个 bundle 被 profile 列入 dsh.profile.bundles 时应用的配置层。
+# 插件行用「包名」引用（不是相对路径），这样 Node 解析能找到已安装的代码。
+- insert:
+    - id: hello
+      name: dsh-hello-plugin

@@ -1,0 +1,8 @@
+# dsh-object-storage：S3 兼容对象存储（MinIO/OSS/COS）。
+#
+# ⚠️ id 和服务键都不能叫 storage —— DSH 官方 @deepseek-ai/dsh-storage 已占用
+# loader entry id `storage` 和 ctx.storage（会话持久化的数据中枢挂在上面），
+# 重名会直接 boot 失败，服务键重名更糟：静默覆盖核心服务。
+- insert:
+    - id: object-storage
+      name: dsh-object-storage

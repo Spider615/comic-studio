@@ -1,0 +1,2819 @@
+window.__ModuleLoader__.load({
+  id: "dsh-comic-studio",
+  factory: (require) => {
+var module = { exports: {} };
+var exports = module.exports;
+    "use strict";
+    var __create = Object.create;
+    var __defProp = Object.defineProperty;
+    var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames = Object.getOwnPropertyNames;
+    var __getProtoOf = Object.getPrototypeOf;
+    var __hasOwnProp = Object.prototype.hasOwnProperty;
+    var __export = (target, all) => {
+      for (var name2 in all)
+        __defProp(target, name2, { get: all[name2], enumerable: true });
+    };
+    var __copyProps = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames(from))
+          if (!__hasOwnProp.call(to, key) && key !== except)
+            __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+    // src/client/index.tsx
+    var index_exports = {};
+    __export(index_exports, {
+      apply: () => apply,
+      inject: () => inject,
+      name: () => name
+    });
+    module.exports = __toCommonJS(index_exports);
+    var React10 = __toESM(require("react"), 1);
+
+    // src/client/StudioView.tsx
+    var React9 = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives7 = require("@deepseek-ai/dsh-client-ui-primitives");
+
+    // src/client/ProjectRail.tsx
+    var React = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+    var import_jsx_runtime = require("react/jsx-runtime");
+    function ProjectRail({
+      api,
+      projects,
+      refresh,
+      projectId,
+      episodeId,
+      onOpenProject,
+      onOpenEpisode,
+      onAddEpisode,
+      onProjectDeleted,
+      requestRemoveEpisode,
+      ask,
+      notify,
+      busy
+    }) {
+      const [overrides, setOverrides] = React.useState({});
+      const [menuFor, setMenuFor] = React.useState(null);
+      const [renaming, setRenaming] = React.useState(null);
+      const isOpen = (id) => overrides[id] ?? id === projectId;
+      const toggle = (id) => setOverrides((o) => ({ ...o, [id]: !isOpen(id) }));
+      const createProject = async () => {
+        try {
+          const created = await api.projectCreate({ title: "\u65B0\u9879\u76EE" });
+          await refresh();
+          setOverrides((o) => ({ ...o, [created.id]: true }));
+          onOpenProject(created.id);
+          setRenaming(created.id);
+        } catch (e) {
+          notify("\u65B0\u5EFA\u9879\u76EE\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      };
+      const onMenu = (project, id) => {
+        setMenuFor(null);
+        if (id === "rename") {
+          setRenaming(project.id);
+          return;
+        }
+        if (id === "series") {
+          onOpenProject(project.id);
+          return;
+        }
+        if (id === "episode") {
+          setOverrides((o) => ({ ...o, [project.id]: true }));
+          void onAddEpisode(project.id);
+          return;
+        }
+        if (id === "duplicate") {
+          void (async () => {
+            try {
+              await api.projectDuplicate({ id: project.id });
+              await refresh();
+              notify("\u5DF2\u590D\u5236\u6574\u90E8\u5267");
+            } catch (e) {
+              notify("\u590D\u5236\u5931\u8D25\uFF1A" + String(e), true);
+            }
+          })();
+          return;
+        }
+        if (id === "delete") {
+          ask({
+            title: `\u5220\u9664\u300C${project.title}\u300D\uFF1F`,
+            description: "\u8FD9\u90E8\u5267\u7684\u5168\u90E8\u5267\u96C6\u3001\u73ED\u5E95\u3001\u5206\u955C\u4E0E\u5DF2\u751F\u6210\u7684\u7D20\u6750\u8BB0\u5F55\u90FD\u4F1A\u4E00\u5E76\u5220\u9664\uFF0C\u4E14\u65E0\u6CD5\u6062\u590D\u3002",
+            confirmLabel: "\u5220\u9664\u6574\u90E8\u5267",
+            danger: true,
+            onConfirm: async () => {
+              try {
+                await api.projectDelete({ id: project.id });
+                await refresh();
+                if (project.id === projectId) onProjectDeleted(project.id);
+                notify("\u5DF2\u5220\u9664");
+              } catch (e) {
+                notify("\u5220\u9664\u5931\u8D25\uFF1A" + String(e), true);
+              }
+            }
+          });
+        }
+      };
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", { className: "cs-rail", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cs-rail-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-rail-title", children: "\u5267\u76EE" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.Tooltip, { label: "\u65B0\u5EFA\u4E00\u90E8\u5267", side: "bottom", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "cs-iconbtn", onClick: () => {
+            void createProject();
+          }, "aria-label": "\u65B0\u5EFA\u4E00\u90E8\u5267", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.IconProjectAddOutline16, { size: 16 }) }) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cs-rail-list", children: [
+          projects.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cs-rail-empty", children: [
+            "\u8FD8\u6CA1\u6709\u5267\u76EE",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}),
+            "\u70B9\u53F3\u4E0A\u89D2 \uFF0B \u5EFA\u4E00\u90E8"
+          ] }),
+          projects.map((project) => {
+            const eps = project.episodes ?? [];
+            const open2 = isOpen(project.id);
+            const activeSeries = project.id === projectId && episodeId === null;
+            return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cs-proj", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+                "div",
+                {
+                  className: "cs-proj-row",
+                  "data-active": activeSeries,
+                  "data-within": project.id === projectId && episodeId !== null,
+                  onClick: () => {
+                    if (renaming !== project.id) onOpenProject(project.id);
+                  },
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "cs-twisty",
+                        "data-open": open2,
+                        "aria-label": open2 ? "\u6298\u53E0" : "\u5C55\u5F00",
+                        onClick: (e) => {
+                          e.stopPropagation();
+                          toggle(project.id);
+                        },
+                        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.IconTriangleRightFill14, { size: 12 })
+                      }
+                    ),
+                    renaming === project.id ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                      RenameField,
+                      {
+                        initial: project.title,
+                        onCancel: () => setRenaming(null),
+                        onCommit: async (title) => {
+                          setRenaming(null);
+                          if (title === project.title) return;
+                          try {
+                            await api.projectRename({ id: project.id, title });
+                            await refresh();
+                          } catch (e) {
+                            notify("\u6539\u540D\u5931\u8D25\uFF1A" + String(e), true);
+                          }
+                        }
+                      }
+                    ) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-proj-name", title: project.title, children: project.title }),
+                      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "cs-proj-count", children: [
+                        eps.length,
+                        "\u96C6"
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                        import_dsh_client_ui_primitives.Menu,
+                        {
+                          open: menuFor === project.id,
+                          portal: true,
+                          align: "end",
+                          onClose: () => setMenuFor(null),
+                          onSelect: (id) => onMenu(project, id),
+                          items: [
+                            { id: "series", label: "\u5267\u8BBE\u5B9A" },
+                            { id: "rename", label: "\u91CD\u547D\u540D" },
+                            { id: "episode", label: "\u65B0\u589E\u4E00\u96C6", disabled: busy },
+                            { id: "duplicate", label: "\u590D\u5236\u6574\u90E8\u5267" },
+                            { type: "separator", id: "s1" },
+                            { id: "delete", label: "\u5220\u9664\u6574\u90E8\u5267", danger: true, disabled: busy }
+                          ],
+                          anchor: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                            "button",
+                            {
+                              type: "button",
+                              className: "cs-row-more",
+                              "data-open": menuFor === project.id,
+                              "aria-label": "\u5267\u76EE\u64CD\u4F5C",
+                              onClick: (e) => {
+                                e.stopPropagation();
+                                setMenuFor((m) => m === project.id ? null : project.id);
+                              },
+                              children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.IconEllipsisOutline16, { size: 16 })
+                            }
+                          )
+                        }
+                      )
+                    ] })
+                  ]
+                }
+              ),
+              open2 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "cs-eps", children: [
+                eps.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "cs-ep-empty", children: "\uFF08\u8FD8\u6CA1\u6709\u5267\u96C6\uFF09" }),
+                eps.map((ep) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "cs-ep-row", "data-active": ep.id === episodeId, children: renaming === ep.id ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                  RenameField,
+                  {
+                    initial: ep.title || `\u7B2C${ep.idx}\u96C6`,
+                    className: "cs-rename cs-rename-ep",
+                    onCancel: () => setRenaming(null),
+                    onCommit: async (title) => {
+                      setRenaming(null);
+                      if (title === ep.title) return;
+                      try {
+                        await api.episodeRename({ id: ep.id, title });
+                        await refresh();
+                      } catch (e) {
+                        notify("\u6539\u540D\u5931\u8D25\uFF1A" + String(e), true);
+                      }
+                    }
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "cs-ep",
+                      onClick: () => onOpenEpisode(project.id, ep.id),
+                      title: ep.title,
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-ep-idx", children: ep.idx }),
+                        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cs-ep-name", children: ep.title || `\u7B2C${ep.idx}\u96C6` })
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                    import_dsh_client_ui_primitives.Menu,
+                    {
+                      open: menuFor === ep.id,
+                      portal: true,
+                      align: "end",
+                      onClose: () => setMenuFor(null),
+                      onSelect: (id) => {
+                        setMenuFor(null);
+                        if (id === "rename") setRenaming(ep.id);
+                        if (id === "delete") requestRemoveEpisode(ep);
+                      },
+                      items: [
+                        { id: "rename", label: "\u91CD\u547D\u540D\u672C\u96C6" },
+                        { type: "separator", id: "s1" },
+                        { id: "delete", label: "\u5220\u9664\u672C\u96C6", danger: true, disabled: busy }
+                      ],
+                      anchor: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: "cs-row-more",
+                          "data-open": menuFor === ep.id,
+                          "aria-label": `\u7B2C${ep.idx}\u96C6\u64CD\u4F5C`,
+                          onClick: (e) => {
+                            e.stopPropagation();
+                            setMenuFor((m) => m === ep.id ? null : ep.id);
+                          },
+                          children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.IconEllipsisOutline16, { size: 16 })
+                        }
+                      )
+                    }
+                  )
+                ] }) }, ep.id))
+              ] })
+            ] }, project.id);
+          })
+        ] })
+      ] });
+    }
+    function RenameField({ initial, onCommit, onCancel, className = "cs-rename" }) {
+      const [value, setValue] = React.useState(initial);
+      const ref = React.useRef(null);
+      React.useEffect(() => {
+        ref.current?.focus();
+        ref.current?.select();
+      }, []);
+      const commit = () => {
+        const next = value.trim();
+        if (next === "") {
+          onCancel();
+          return;
+        }
+        void onCommit(next);
+      };
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "input",
+        {
+          ref,
+          className,
+          value,
+          onClick: (e) => e.stopPropagation(),
+          onChange: (e) => setValue(e.target.value),
+          onBlur: commit,
+          onKeyDown: (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              onCancel();
+            }
+          }
+        }
+      );
+    }
+
+    // src/client/ScriptEditor.tsx
+    var React4 = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives3 = require("@deepseek-ai/dsh-client-ui-primitives");
+
+    // src/client/ui.tsx
+    var React2 = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives2 = require("@deepseek-ai/dsh-client-ui-primitives");
+    var import_jsx_runtime2 = require("react/jsx-runtime");
+    function Card({ title, note, actions, children, className }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: className ? `cs-card ${className}` : "cs-card", children: [
+        (title !== void 0 || actions !== void 0) && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("header", { className: "cs-card-head", children: [
+          title !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-card-title", children: title }),
+          note !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-card-note", children: note }),
+          actions !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-card-actions", children: actions })
+        ] }),
+        children
+      ] });
+    }
+    function Field({ label, wide, children }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { className: wide === true ? "cs-field cs-field-wide" : "cs-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cs-label", children: label }),
+        children
+      ] });
+    }
+    function ConfirmDialog({ request, onClose }) {
+      const [busy, setBusy] = React2.useState(false);
+      React2.useEffect(() => {
+        setBusy(false);
+      }, [request]);
+      if (request === null) return null;
+      const run = async () => {
+        setBusy(true);
+        try {
+          await request.onConfirm();
+          onClose();
+        } finally {
+          setBusy(false);
+        }
+      };
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        import_dsh_client_ui_primitives2.Modal,
+        {
+          open: true,
+          onClose,
+          title: request.title,
+          closeLabel: "\u5173\u95ED",
+          description: request.description,
+          footer: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.Button, { variant: "ghost", onClick: onClose, disabled: busy, children: "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+              import_dsh_client_ui_primitives2.Button,
+              {
+                variant: "primary",
+                onClick: () => {
+                  void run();
+                },
+                disabled: busy,
+                className: request.danger === true ? "cs-btn-confirm-danger" : void 0,
+                children: request.confirmLabel ?? "\u786E\u5B9A"
+              }
+            )
+          ] })
+        }
+      );
+    }
+    function useToast() {
+      const [state, setState] = React2.useState(null);
+      const seq = React2.useRef(0);
+      const notify = React2.useCallback((text, bad = false) => {
+        seq.current += 1;
+        setState({ seq: seq.current, text, bad });
+      }, []);
+      const node = state === null ? null : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        import_dsh_client_ui_primitives2.Toast,
+        {
+          text: state.text,
+          icon: state.bad ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.IconWarningOutline16, { size: 16 }) : void 0,
+          onDone: () => setState((s) => s !== null && s.seq === state.seq ? null : s)
+        },
+        state.seq
+      );
+      return { notify, node };
+    }
+
+    // src/client/scriptDraft.ts
+    var React3 = __toESM(require("react"), 1);
+    var MIN_SHOTS = 4;
+    var BLANK_SHOT = {
+      characters: [],
+      imagePrompt: "",
+      motionPrompt: "",
+      duration: 5,
+      subtitleText: "",
+      subtitleSize: 15,
+      subtitleColor: "#FFFFFF",
+      status: "pending"
+    };
+    function seedOf(story) {
+      return [
+        story?.episode?.id ?? "",
+        story?.episode?.updatedAt ?? 0,
+        story?.shots?.length ?? 0
+      ].join(":");
+    }
+    function normalizeShots(story) {
+      return (story?.shots ?? []).map((s) => ({
+        id: s.id,
+        characters: s.characters ?? [],
+        imagePrompt: s.imagePrompt ?? "",
+        motionPrompt: s.motionPrompt ?? "",
+        duration: s.duration ?? 5,
+        subtitleText: s.subtitleText ?? "",
+        subtitleSize: s.subtitleSize ?? 15,
+        subtitleColor: s.subtitleColor ?? "#FFFFFF",
+        status: s.status,
+        error: s.error,
+        imageUrl: s.imageUrl,
+        videoUrl: s.videoUrl
+      }));
+    }
+    function fingerprint(title, logline, shots) {
+      return JSON.stringify([
+        title,
+        logline,
+        shots.map((s) => [s.id ?? "", s.characters, s.imagePrompt, s.motionPrompt, s.duration, s.subtitleText, s.subtitleSize, s.subtitleColor])
+      ]);
+    }
+    function useScriptDraft(story) {
+      const key = seedOf(story);
+      const [seed, setSeed] = React3.useState(key);
+      const [title, setTitle] = React3.useState(story?.episode?.title ?? "");
+      const [logline, setLogline] = React3.useState(story?.episode?.logline ?? "");
+      const [shots, setShots] = React3.useState(() => normalizeShots(story));
+      const [baseline, setBaseline] = React3.useState(() => fingerprint(story?.episode?.title ?? "", story?.episode?.logline ?? "", normalizeShots(story)));
+      if (seed !== key) {
+        const nextShots = normalizeShots(story);
+        setSeed(key);
+        setTitle(story?.episode?.title ?? "");
+        setLogline(story?.episode?.logline ?? "");
+        setShots(nextShots);
+        setBaseline(fingerprint(story?.episode?.title ?? "", story?.episode?.logline ?? "", nextShots));
+      }
+      const current = fingerprint(title, logline, shots);
+      return {
+        title,
+        setTitle,
+        logline,
+        setLogline,
+        shots,
+        patchShot(index, key2, value) {
+          setShots((ss) => ss.map((s, i) => i === index ? { ...s, [key2]: value } : s));
+        },
+        toggleShotCharacter(index, name2) {
+          setShots((ss) => ss.map((s, i) => {
+            if (i !== index) return s;
+            const has = s.characters.includes(name2);
+            return { ...s, characters: has ? s.characters.filter((n) => n !== name2) : [...s.characters, name2] };
+          }));
+        },
+        /** 在第 index 镜之后插入一个空镜（无 id，保存时由服务端新建）。 */
+        insertShotAfter(index) {
+          setShots((ss) => [...ss.slice(0, index + 1), { ...BLANK_SHOT }, ...ss.slice(index + 1)]);
+        },
+        /** 删除第 index 镜。视频段是首尾帧链式的，服务端保存时会清掉受影响的 videoUrl。 */
+        removeShot(index) {
+          setShots((ss) => ss.filter((_, i) => i !== index));
+        },
+        dirty: current !== baseline,
+        validate() {
+          if (shots.length === 0) return "\u8FD9\u4E00\u96C6\u8FD8\u6CA1\u6709\u5206\u955C";
+          return null;
+        },
+        payload() {
+          return {
+            episode: { title, logline },
+            shots: shots.map((s) => ({
+              id: s.id,
+              characters: s.characters,
+              imagePrompt: s.imagePrompt,
+              motionPrompt: s.motionPrompt,
+              duration: s.duration,
+              subtitleText: s.subtitleText,
+              subtitleSize: s.subtitleSize,
+              subtitleColor: s.subtitleColor
+            }))
+          };
+        },
+        markSaved() {
+          setBaseline(current);
+        }
+      };
+    }
+
+    // src/client/ScriptEditor.tsx
+    var import_jsx_runtime3 = require("react/jsx-runtime");
+    function ScriptEditor({ draft, cast, stylePrefix, disabled, onOpenSeries, requestRemoveShot }) {
+      const [open2, setOpen] = React4.useState({});
+      const allOpen = draft.shots.length > 0 && draft.shots.every((_, i) => open2[i] === true);
+      const count2 = draft.shots.length;
+      const lastCount = React4.useRef(count2);
+      React4.useEffect(() => {
+        if (lastCount.current !== count2) {
+          lastCount.current = count2;
+          setOpen({});
+        }
+      }, [count2]);
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Card, { title: "\u672C\u96C6\u4FE1\u606F", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-grid2", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u672C\u96C6\u6807\u9898", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "input",
+              {
+                className: "cs-in",
+                value: draft.title,
+                disabled,
+                onChange: (e) => draft.setTitle(e.target.value),
+                placeholder: "\u8FD9\u4E00\u96C6\u53EB\u4EC0\u4E48"
+              }
+            ) }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u672C\u96C6\u6897\u6982", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "input",
+              {
+                className: "cs-in",
+                value: draft.logline,
+                disabled,
+                onChange: (e) => draft.setLogline(e.target.value),
+                placeholder: "\u4E00\u53E5\u8BDD\u8BB2\u6E05\u8FD9\u4E00\u96C6\u53D1\u751F\u4E86\u4EC0\u4E48"
+              }
+            ) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inherit", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inherit-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-label", children: "\u5168\u5267\u73ED\u5E95" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chips", children: cast.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u73ED\u5E95" }) : cast.map((c) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip", "data-static": "true", children: [
+                c.refUrl != null && c.refUrl !== "" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("img", { className: "cs-chip-face", src: c.refUrl, alt: "" }),
+                c.name
+              ] }, c.id ?? c.name)) })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inherit-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-label", children: "\u7EDF\u4E00\u98CE\u683C\u8BCD" }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-inherit-text", children: stylePrefix || "\uFF08\u672A\u8BBE\u7F6E\uFF09" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.Button, { size: "sm", variant: "ghost", onClick: onOpenSeries, icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconRightUpOutline14, { size: 14 }), children: "\u53BB\u5267\u8BBE\u5B9A\u91CC\u4FEE\u6539" })
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+          Card,
+          {
+            title: "\u5206\u955C",
+            note: `${draft.shots.length} \u955C${draft.shots.length < MIN_SHOTS ? `\uFF08\u5C11\u4E8E ${MIN_SHOTS} \u955C\u65E0\u6CD5\u751F\u6210\u672C\u96C6\uFF09` : ""}`,
+            actions: draft.shots.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              import_dsh_client_ui_primitives3.Button,
+              {
+                size: "sm",
+                variant: "ghost",
+                onClick: () => setOpen(allOpen ? {} : Object.fromEntries(draft.shots.map((_, i) => [i, true]))),
+                children: allOpen ? "\u5168\u90E8\u6536\u8D77" : "\u5168\u90E8\u5C55\u5F00"
+              }
+            ) : void 0,
+            children: [
+              draft.shots.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-card-note", children: "\u8FD9\u4E00\u96C6\u8FD8\u6CA1\u6709\u5206\u955C\u3002\u5728\u4E0A\u9762\u5199\u4E00\u53E5\u300C\u8FD9\u96C6\u60F3\u6F14\u4EC0\u4E48\u300D\u751F\u6210\uFF0C\u6216\u624B\u52A8\u52A0\u4E00\u955C\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-shots", children: draft.shots.map((s, i) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                ShotCard,
+                {
+                  index: i,
+                  shot: s,
+                  cast,
+                  draft,
+                  disabled,
+                  open: open2[i] === true,
+                  onToggle: () => setOpen((o) => ({ ...o, [i]: !(o[i] === true) })),
+                  onRemove: () => requestRemoveShot(i)
+                },
+                s.id ?? `new-${i}`
+              )) }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { style: { marginTop: 10 }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                import_dsh_client_ui_primitives3.Button,
+                {
+                  size: "sm",
+                  variant: "outline",
+                  icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconPlusOutline16, { size: 14 }),
+                  disabled,
+                  onClick: () => draft.insertShotAfter(draft.shots.length - 1),
+                  children: "\u672B\u5C3E\u52A0\u4E00\u955C"
+                }
+              ) })
+            ]
+          }
+        )
+      ] });
+    }
+    var SHOT_TONE = {
+      failed: "err",
+      video_ready: "ok",
+      image_ready: "run"
+    };
+    var SHOT_LABEL = {
+      pending: "\u5F85\u751F\u6210",
+      image_ready: "\u5DF2\u51FA\u56FE",
+      video_ready: "\u5DF2\u51FA\u7247",
+      failed: "\u5931\u8D25"
+    };
+    function ShotCard({ index, shot, cast, draft, disabled, open: open2, onToggle, onRemove }) {
+      const status = shot.status ?? "";
+      const tone = SHOT_TONE[status];
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-shot", "data-open": open2, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+          "header",
+          {
+            className: "cs-shot-head",
+            role: "button",
+            tabIndex: 0,
+            "aria-expanded": open2,
+            onClick: onToggle,
+            onKeyDown: (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onToggle();
+              }
+            },
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-shot-no", children: index + 1 }),
+              shot.imageUrl != null && shot.imageUrl !== "" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("img", { className: "cs-shot-thumb", src: shot.imageUrl, alt: "" }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-shot-line", "data-empty": (shot.subtitleText ?? "") === "", children: shot.subtitleText !== "" ? shot.subtitleText : shot.imagePrompt !== "" ? shot.imagePrompt : "\uFF08\u7A7A\u955C\uFF0C\u70B9\u5F00\u586B\u5199\uFF09" }),
+              status !== "" && status !== "pending" && // 失败原因可能是一整段（方舟风控拒绝那类），标题行只放"失败"两个字，
+              // 全文进 title 与展开后的错误条，否则整行会被一条报错撑爆。
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-tag", "data-tone": tone, title: status === "failed" ? String(shot.error ?? "") : void 0, children: SHOT_LABEL[status] ?? status }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-shot-dur", children: [
+                shot.duration,
+                "s"
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-iconbtn", style: { transform: open2 ? "rotate(180deg)" : void 0, transition: "transform .16s" }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconChevronDownOutline14, { size: 14 }) })
+            ]
+          }
+        ),
+        open2 && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-shot-body", children: [
+          status === "failed" && (shot.error ?? "") !== "" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-shot-err", children: shot.error }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u53F0\u8BCD / \u5B57\u5E55", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "textarea",
+            {
+              className: "cs-in",
+              rows: 2,
+              value: shot.subtitleText,
+              disabled,
+              placeholder: "\u8FD9\u4E00\u955C\u8BF4\u7684\u8BDD",
+              onChange: (e) => draft.patchShot(index, "subtitleText", e.target.value)
+            }
+          ) }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u753B\u9762\u63CF\u8FF0", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "textarea",
+            {
+              className: "cs-in",
+              rows: 2,
+              value: shot.imagePrompt,
+              disabled,
+              placeholder: "\u955C\u5934\u91CC\u770B\u5230\u4EC0\u4E48\uFF1A\u666F\u522B\u3001\u4EBA\u7269\u3001\u73AF\u5883\u3001\u5149\u7EBF",
+              onChange: (e) => draft.patchShot(index, "imagePrompt", e.target.value)
+            }
+          ) }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u8FD0\u955C / \u52A8\u6548", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "textarea",
+            {
+              className: "cs-in",
+              rows: 2,
+              value: shot.motionPrompt,
+              disabled,
+              placeholder: "\u955C\u5934\u600E\u4E48\u52A8\uFF1A\u63A8\u62C9\u6447\u79FB\u3001\u4EBA\u7269\u52A8\u4F5C",
+              onChange: (e) => draft.patchShot(index, "motionPrompt", e.target.value)
+            }
+          ) }),
+          cast.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inline", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-label", children: "\u51FA\u573A\u89D2\u8272" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chips", children: cast.map((c) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "cs-chip",
+                "data-on": shot.characters.includes(c.name),
+                disabled,
+                onClick: () => draft.toggleShotCharacter(index, c.name),
+                children: c.name
+              },
+              c.id ?? c.name
+            )) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-shot-foot", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-inline", children: [
+              "\u65F6\u957F",
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "input",
+                {
+                  className: "cs-in cs-in-num",
+                  type: "number",
+                  min: 1,
+                  max: 30,
+                  value: shot.duration,
+                  disabled,
+                  onChange: (e) => draft.patchShot(index, "duration", Number(e.target.value))
+                }
+              ),
+              "\u79D2"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-inline", children: [
+              "\u5B57\u53F7",
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "input",
+                {
+                  className: "cs-in cs-in-num",
+                  type: "number",
+                  min: 8,
+                  max: 48,
+                  value: shot.subtitleSize,
+                  disabled,
+                  onChange: (e) => draft.patchShot(index, "subtitleSize", Number(e.target.value))
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-inline", children: [
+              "\u5B57\u5E55\u8272",
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "input",
+                {
+                  className: "cs-in-color",
+                  type: "color",
+                  value: shot.subtitleColor,
+                  disabled,
+                  onChange: (e) => draft.patchShot(index, "subtitleColor", e.target.value)
+                }
+              )
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-shot-foot-right", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.Tooltip, { label: "\u5728\u8FD9\u4E00\u955C\u4E4B\u540E\u63D2\u5165\u65B0\u955C", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-iconbtn",
+                  disabled,
+                  "aria-label": "\u63D2\u5165\u65B0\u955C",
+                  onClick: () => draft.insertShotAfter(index),
+                  children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconPlusOutline16, { size: 16 })
+                }
+              ) }),
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.Tooltip, { label: "\u5220\u9664\u8FD9\u4E00\u955C", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-iconbtn cs-btn-danger",
+                  disabled,
+                  "aria-label": "\u5220\u9664\u8FD9\u4E00\u955C",
+                  onClick: onRemove,
+                  children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconTrashOutline16, { size: 16 })
+                }
+              ) })
+            ] })
+          ] })
+        ] })
+      ] });
+    }
+
+    // src/client/SeriesView.tsx
+    var import_dsh_client_ui_primitives4 = require("@deepseek-ai/dsh-client-ui-primitives");
+    var import_jsx_runtime4 = require("react/jsx-runtime");
+    function SeriesView({
+      draft,
+      episodes,
+      disabled,
+      onOpenEpisode,
+      onAddEpisode,
+      requestRemoveEpisode,
+      requestRemoveCastMember,
+      requestRemoveSeries,
+      batch
+    }) {
+      const batchRunning = batch !== null && batch.status === "running";
+      const byIdx = new Map((batch?.results ?? []).map((r) => [r.idx, r]));
+      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Card, { title: "\u5267\u8BBE\u5B9A", note: "\u8FD9\u4E00\u90E8\u5267\u5171\u7528\u8FD9\u4E00\u4EFD\u8BBE\u5B9A\uFF0C\u6BCF\u4E00\u96C6\u90FD\u6309\u5B83\u6765\u5199", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-grid2", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u5267\u540D", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            "input",
+            {
+              className: "cs-in",
+              value: draft.title,
+              disabled,
+              onChange: (e) => draft.setTitle(e.target.value),
+              placeholder: "\u8FD9\u90E8\u5267\u53EB\u4EC0\u4E48"
+            }
+          ) }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u7EDF\u4E00\u98CE\u683C\u8BCD\uFF08\u62FC\u5728\u6BCF\u5F20\u5206\u955C\u56FE\u63D0\u793A\u8BCD\u6700\u524D\u9762\uFF09", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            "input",
+            {
+              className: "cs-in",
+              value: draft.stylePrefix,
+              disabled,
+              onChange: (e) => draft.setStylePrefix(e.target.value),
+              placeholder: "\u7535\u5F71\u5267\u7167\u5199\u5B9E\u8D28\u611F\uFF0C\u6570\u5B57CG\u7535\u5F71\u5149\u5F71\uFF0C\u7AD6\u6784\u56FE 9:16"
+            }
+          ) }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u5168\u5267\u4E3B\u7EBF\uFF08\u4EBA\u7269\u5173\u7CFB\u3001\u6838\u5FC3\u77DB\u76FE\u3001\u5F80\u4E0B\u80FD\u600E\u4E48\u8D70\uFF09", wide: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            "textarea",
+            {
+              className: "cs-in",
+              rows: 3,
+              value: draft.synopsis,
+              disabled,
+              onChange: (e) => draft.setSynopsis(e.target.value),
+              placeholder: "\u5199\u5B8C\u8FD9\u4E00\u6BB5\uFF0C\u540E\u9762\u6BCF\u4E00\u96C6\u90FD\u4F1A\u987A\u7740\u5B83\u5F80\u4E0B\u7F16"
+            }
+          ) })
+        ] }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+          Card,
+          {
+            title: "\u89D2\u8272\u73ED\u5E95",
+            note: draft.cast.length > 0 ? `${draft.cast.length} \u4F4D \xB7 \u5B9A\u5986\u56FE\u5168\u5267\u5171\u7528` : void 0,
+            actions: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "ghost", disabled, icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconPlusOutline16, { size: 14 }), onClick: () => draft.addMember(), children: "\u52A0\u4E00\u4F4D" }),
+            children: [
+              draft.cast.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u73ED\u5E95\u3002\u5728\u4E0A\u9762\u5199\u4E00\u53E5\u8BDD\u6897\u6982\u751F\u6210\u5267\u8BBE\u5B9A\uFF0C\u6216\u624B\u52A8\u52A0\u4E00\u4F4D\u3002" }),
+              draft.cast.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-char", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-char-face", children: c.refUrl != null && c.refUrl !== "" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("img", { src: c.refUrl, alt: c.name }) : c.name.slice(0, 1) || "?" }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  "input",
+                  {
+                    className: "cs-in cs-char-name",
+                    value: c.name,
+                    disabled,
+                    onChange: (e) => draft.renameMember(i, e.target.value),
+                    placeholder: "\u89D2\u8272\u540D"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  "input",
+                  {
+                    className: "cs-in cs-char-look",
+                    value: c.appearance,
+                    disabled,
+                    onChange: (e) => draft.setAppearance(i, e.target.value),
+                    placeholder: "\u5916\u5F62\u63CF\u8FF0\uFF1A\u5E74\u9F84\u3001\u53D1\u578B\u3001\u670D\u88C5\u3001\u6C14\u8D28\u2026"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-tag", "data-tone": c.refUrl != null && c.refUrl !== "" ? "ok" : void 0, children: c.refUrl != null && c.refUrl !== "" ? "\u5DF2\u5B9A\u5986" : "\u5F85\u5B9A\u5986" }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Tooltip, { label: "\u4ECE\u73ED\u5E95\u79FB\u9664", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-iconbtn cs-btn-danger",
+                    disabled,
+                    "aria-label": "\u4ECE\u73ED\u5E95\u79FB\u9664",
+                    onClick: () => requestRemoveCastMember(i),
+                    children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 })
+                  }
+                ) })
+              ] }, c.id ?? `new-${i}`)),
+              draft.cast.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-card-note", style: { marginTop: 8 }, children: "\u5B9A\u5986\u56FE\u53EA\u51FA\u4E00\u6B21\uFF0C\u6240\u6709\u5267\u96C6\u5171\u7528\u540C\u4E00\u5F20\u2014\u2014\u8FD9\u662F\u8DE8\u96C6\u4EBA\u7269\u957F\u5F97\u4E00\u6837\u7684\u524D\u63D0\u3002 \u6539\u89D2\u8272\u540D\u6216\u6362\u5916\u5F62\u540E\u9700\u8981\u91CD\u65B0\u751F\u6210\u5B9A\u5986\u56FE\u3002" })
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+          Card,
+          {
+            title: "\u5267\u96C6",
+            note: episodes.length > 0 ? `\u5171 ${episodes.length} \u96C6` : void 0,
+            actions: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "outline", disabled, icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconPlusOutline16, { size: 14 }), onClick: onAddEpisode, children: "\u65B0\u589E\u4E00\u96C6" }),
+            children: [
+              batch !== null && (batchRunning || batch.status === "failed") && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-batchbar", "data-tone": batch.status === "failed" ? "err" : "run", children: batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 14, className: "cs-spin" }),
+                "\u6B63\u5728\u5199\u7B2C ",
+                batch.currentIdx,
+                " \u96C6\u2026\uFF08",
+                batch.done,
+                "/",
+                batch.total,
+                "\uFF09\u6BCF\u96C6\u7EA6 1~2 \u5206\u949F\uFF0C\u53EF\u5728\u5E95\u680F\u505C\u6B62"
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconWarningOutline16, { size: 14 }),
+                batch.error ?? "\u6279\u91CF\u5199\u4F5C\u5931\u8D25"
+              ] }) }),
+              episodes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u5267\u96C6\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-eplist", children: episodes.map((e) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-eprow", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "cs-eprow-main", onClick: () => onOpenEpisode(e.id), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-eprow-idx", children: [
+                    "\u7B2C ",
+                    e.idx,
+                    " \u96C6"
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-eprow-body", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-eprow-title", children: e.title || `\u7B2C${e.idx}\u96C6` }),
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-eprow-log", children: e.logline || "\u8FD8\u6CA1\u5199\u8FD9\u4E00\u96C6" })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-eprow-meta", children: batchRunning && batch?.currentIdx === e.idx ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 12, className: "cs-spin" }),
+                    "\u5199\u4F5C\u4E2D"
+                  ] }) : byIdx.get(e.idx)?.ok === false ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-tag", "data-tone": "err", title: byIdx.get(e.idx)?.error ?? "", children: "\u5199\u4F5C\u5931\u8D25" }) : e.shotCount === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-tag", children: "\u672A\u5F00\u5199" }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-tag", "data-tone": e.imageReady >= e.shotCount ? "ok" : void 0, children: [
+                    e.imageReady,
+                    "/",
+                    e.shotCount,
+                    " \u955C\u51FA\u56FE"
+                  ] }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconChevronRightOutline14, { size: 14 })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Tooltip, { label: "\u5220\u9664\u8FD9\u4E00\u96C6", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-iconbtn cs-btn-danger",
+                    disabled,
+                    "aria-label": "\u5220\u9664\u8FD9\u4E00\u96C6",
+                    onClick: () => requestRemoveEpisode(e),
+                    children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 })
+                  }
+                ) })
+              ] }, e.id)) })
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Card, { title: "\u5371\u9669\u533A", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-danger", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-danger-body", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-danger-title", children: "\u5220\u9664\u6574\u90E8\u5267" }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-card-note", children: [
+              "\u300C",
+              draft.title || "\u8FD9\u90E8\u5267",
+              "\u300D\u7684\u5168\u90E8\u5267\u96C6\u3001\u73ED\u5E95\u3001\u5206\u955C\u4E0E\u5DF2\u751F\u6210\u7684\u7D20\u6750\u8BB0\u5F55\u90FD\u4F1A\u4E00\u5E76\u5220\u9664\uFF0C\u65E0\u6CD5\u6062\u590D\u3002"
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            import_dsh_client_ui_primitives4.Button,
+            {
+              variant: "outline",
+              className: "cs-btn-danger",
+              disabled,
+              icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 }),
+              onClick: requestRemoveSeries,
+              children: "\u5220\u9664\u6574\u90E8\u5267"
+            }
+          )
+        ] }) })
+      ] });
+    }
+
+    // src/client/PreviewPane.tsx
+    var React5 = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives5 = require("@deepseek-ai/dsh-client-ui-primitives");
+    var import_jsx_runtime5 = require("react/jsx-runtime");
+    var STAGES = [
+      { id: "images", label: "\u51FA\u56FE" },
+      { id: "videos", label: "\u51FA\u7247" },
+      { id: "bgm", label: "\u914D\u4E50" },
+      { id: "draft", label: "\u8349\u7A3F" },
+      { id: "mp4", label: "\u6210\u7247" },
+      { id: "repair", label: "\u4FEE\u590D" }
+    ];
+    var RUN_TONE = {
+      completed: "ok",
+      running: "run",
+      paused: "warn",
+      cancelled: "",
+      failed: "err"
+    };
+    var RUN_LABEL = {
+      completed: "\u5DF2\u5B8C\u6210",
+      running: "\u751F\u6210\u4E2D",
+      paused: "\u5DF2\u6682\u505C",
+      cancelled: "\u5DF2\u53D6\u6D88",
+      failed: "\u5931\u8D25"
+    };
+    function PreviewPane({ story, run, api, reload, onCollapse, notify }) {
+      const running = run?.status === "running";
+      const progress = run?.data !== void 0 ? safeJson(run.data.run?.progress) : null;
+      const runShots = run?.data?.shots ?? [];
+      const byIdx = /* @__PURE__ */ new Map();
+      for (const s of story?.shots ?? []) byIdx.set(s.idx, s);
+      for (const s of runShots) byIdx.set(s.idx, { ...byIdx.get(s.idx), ...s });
+      const shots = [...byIdx.values()].sort((a, b) => a.idx - b.idx);
+      const activeStage = running ? progress?.stage ?? "images" : run?.data?.run?.stage ?? null;
+      const activeIndex = activeStage === null ? -1 : STAGES.findIndex((s) => s.id === activeStage);
+      const stageState = (i) => {
+        if (run?.status === "completed") return "done";
+        if (activeIndex < 0) return void 0;
+        if (i < activeIndex) return "done";
+        if (i > activeIndex) return void 0;
+        if (running) return "active";
+        return run?.status === "failed" ? "error" : "done";
+      };
+      const finished = run !== null && run !== void 0 && !running;
+      const deliverables = run?.data?.deliverables ?? [];
+      const [retrying, setRetrying] = React5.useState(null);
+      const retry = async (shotId) => {
+        setRetrying(shotId);
+        try {
+          await api.shotRetry({ shotId });
+          await reload();
+          notify("\u5DF2\u6807\u8BB0\u91CD\u505A\uFF0C\u4E0B\u6B21\u4E00\u952E\u751F\u6210\u65F6\u91CD\u51FA\u8FD9\u4E00\u955C");
+        } catch (e) {
+          notify("\u91CD\u8BD5\u5931\u8D25\uFF1A" + String(e), true);
+        } finally {
+          setRetrying(null);
+        }
+      };
+      return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("aside", { className: "cs-aside", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-aside-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-aside-title", children: "\u9884\u89C8\u4E0E\u8FDB\u5EA6" }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives5.Tooltip, { label: "\u6536\u8D77\u9884\u89C8\u680F", side: "bottom", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "cs-iconbtn", onClick: onCollapse, "aria-label": "\u6536\u8D77\u9884\u89C8\u680F", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives5.IconPanelLeftOutline16, { size: 16 }) }) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-aside-scroll", children: [
+          run !== null && run !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("section", { className: "cs-aside-sec", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-runcard", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-runcard-top", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": RUN_TONE[run.status] || void 0, children: RUN_LABEL[run.status] ?? String(run.status ?? "") }),
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-grow" }),
+              running && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-card-note", children: "\u6BCF 2 \u79D2\u5237\u65B0" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-stages", children: STAGES.map((stage, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-stage", "data-state": stageState(i), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-stage-dot" }),
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-stage-label", children: stage.label })
+            ] }, stage.id)) }),
+            run.status === "failed" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-runcard-msg", style: { color: "var(--dsw-alias-state-error-primary)" }, children: String(run.data?.run?.error ?? "\u672A\u77E5\u539F\u56E0") }),
+            run.status === "paused" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-runcard-msg", children: "\u5DF2\u505C\u5728\u5206\u955C\u8FB9\u754C\uFF0C\u70B9\u5E95\u90E8\u300C\u7EE7\u7EED\u751F\u6210\u300D\u53EF\u4ECE\u65AD\u70B9\u63A5\u7740\u8DD1\uFF0C\u5DF2\u5B8C\u6210\u7684\u5206\u955C\u4F1A\u81EA\u52A8\u8DF3\u8FC7\u3002" })
+          ] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "cs-aside-sec", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-aside-sec-title", children: [
+              "\u5206\u955C\u753B\u9762",
+              shots.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-grow" }),
+              shots.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { style: { fontWeight: 400 }, children: [
+                shots.filter((s) => s.imageUrl != null && s.imageUrl !== "").length,
+                "/",
+                shots.length
+              ] })
+            ] }),
+            shots.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-empty", children: [
+              "\u9009\u4E00\u96C6\u5E76\u751F\u6210\u5267\u672C\u540E",
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("br", {}),
+              "\u8FD9\u91CC\u4F1A\u9010\u5F20\u51FA\u73B0\u5206\u955C\u753B\u9762"
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-cells", children: shots.map((s) => {
+              const failed = s.status === "failed";
+              const has = s.imageUrl != null && s.imageUrl !== "";
+              return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+                "div",
+                {
+                  className: "cs-cell",
+                  "data-tone": failed ? "err" : void 0,
+                  title: failed ? String(s.error ?? "\u5931\u8D25") : s.subtitleText ?? "",
+                  children: [
+                    has ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("img", { src: s.imageUrl, alt: `\u955C${s.idx}`, loading: "lazy" }) : null,
+                    !has && (running ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-skel" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-empty", children: "\u5F85\u751F\u6210" })),
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-idx", children: s.idx }),
+                    has && !failed && (s.subtitleText ?? "") !== "" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-foot", children: s.subtitleText }),
+                    failed && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "cs-cell-retry",
+                        disabled: retrying === s.id,
+                        title: "\u6E05\u7A7A\u8FD9\u4E00\u955C\u5DF2\u751F\u6210\u7684\u56FE\u548C\u89C6\u9891\uFF0C\u4E0B\u6B21\u300C\u4E00\u952E\u751F\u6210\u300D\u65F6\u91CD\u505A",
+                        onClick: () => {
+                          void retry(s.id);
+                        },
+                        children: retrying === s.id ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives5.IconRefreshOutline14, { size: 11, className: "cs-spin" }) : "\u91CD\u8BD5"
+                      }
+                    )
+                  ]
+                },
+                s.id ?? s.idx
+              );
+            }) })
+          ] }),
+          finished && deliverables.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "cs-aside-sec", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-aside-sec-title", children: "\u4EA4\u4ED8\u7269" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-deliver", children: [
+              deliverables.map((d) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-row", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-deliver-body", children: [
+                d.kind === "draft" && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-k", children: "\u526A\u6620\u8349\u7A3F" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("a", { className: "cs-deliver-v cs-link", href: d.value, target: "_blank", rel: "noreferrer", children: d.value }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", style: { marginTop: 4 }, children: "\u7C98\u8D34\u8FDB\u300C\u526A\u6620\u5C0F\u52A9\u624B\u300D\u5BFC\u5165\u3002" })
+                ] }),
+                d.kind === "mp4" && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-k", children: "\u6210\u7247 MP4" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-v", children: d.value }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", style: { marginTop: 4 }, children: "\u672C\u673A\u6587\u4EF6\uFF0C\u53EF\u7528 QuickTime \u6253\u5F00\u3002" })
+                ] }),
+                d.kind === "bgm" && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-k", children: "\u80CC\u666F\u97F3\u4E50" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("a", { className: "cs-deliver-v cs-link", href: d.value, target: "_blank", rel: "noreferrer", children: "\u76F4\u94FE" })
+                ] })
+              ] }) }, d.id)),
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", children: "\u8349\u7A3F\u5BFC\u5165\u526A\u6620\u540E\u82E5 BGM \u635F\u574F\uFF0C\u5E73\u53F0\u5DF2\u81EA\u52A8\u6267\u884C\u672C\u5730\u8986\u76D6\u4FEE\u590D\uFF08\u8349\u7A3F\u76EE\u5F55\u5B58\u5728\u65F6\uFF09\u3002" })
+            ] })
+          ] })
+        ] })
+      ] });
+    }
+    function safeJson(s) {
+      if (s === void 0 || s === "") return null;
+      try {
+        return JSON.parse(s);
+      } catch {
+        return null;
+      }
+    }
+
+    // src/client/ModeSwitch.tsx
+    var React6 = __toESM(require("react"), 1);
+
+    // src/client/icons.tsx
+    var import_jsx_runtime6 = require("react/jsx-runtime");
+    function GlyphChat({ size = 15, className }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", className, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "path",
+        {
+          d: "M8 2.4c3.2 0 5.6 2 5.6 4.7 0 2.7-2.4 4.7-5.6 4.7-.53 0-1.05-.05-1.53-.15l-2.4 1.3a.4.4 0 0 1-.59-.42l.33-1.86C2.99 9.85 2.4 8.6 2.4 7.1 2.4 4.4 4.8 2.4 8 2.4Z",
+          stroke: "currentColor",
+          strokeWidth: "1.3",
+          strokeLinejoin: "round"
+        }
+      ) });
+    }
+    function GlyphClapper({ size = 15, className }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", className, "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: "1.6", y: "6.1", width: "12.8", height: "7.6", rx: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: "1.6", y: "2.6", width: "12.8", height: "3.5", rx: "1", stroke: "currentColor", strokeWidth: "1.3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "m5.6 2.6-1.6 3.5M9.9 2.6 8.3 6.1", stroke: "currentColor", strokeWidth: "1.2", strokeLinecap: "round" })
+      ] });
+    }
+
+    // src/client/studioMode.ts
+    var KEY = "dsh-comic-studio.open";
+    function load() {
+      try {
+        return window.localStorage.getItem(KEY) === "1";
+      } catch {
+        return false;
+      }
+    }
+    function persist(v) {
+      try {
+        window.localStorage.setItem(KEY, v ? "1" : "0");
+      } catch {
+      }
+    }
+    var open = load();
+    var listeners = /* @__PURE__ */ new Set();
+    function set(v) {
+      if (open === v) return;
+      open = v;
+      persist(v);
+      for (const l of listeners) l();
+    }
+    var studioMode = {
+      isOpen: () => open,
+      set,
+      toggle: () => set(!open),
+      open: () => set(true),
+      close: () => set(false),
+      subscribe: (l) => {
+        listeners.add(l);
+        return () => {
+          listeners.delete(l);
+        };
+      }
+    };
+
+    // src/client/ModeSwitch.tsx
+    var import_jsx_runtime7 = require("react/jsx-runtime");
+    function useStudioOpen() {
+      return React6.useSyncExternalStore(studioMode.subscribe, studioMode.isOpen, () => false);
+    }
+    function ModeSwitch({ floating = false }) {
+      const open2 = useStudioOpen();
+      return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+        "div",
+        {
+          className: floating ? "cs-seg cs-seg-float" : "cs-seg",
+          role: "group",
+          "aria-label": "\u5DE5\u4F5C\u6A21\u5F0F",
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+              "button",
+              {
+                type: "button",
+                className: "cs-seg-btn",
+                "data-on": !open2,
+                "aria-pressed": !open2,
+                title: open2 ? "\u56DE\u5230 DeepSeek \u5BF9\u8BDD" : "\u5F53\u524D\uFF1A\u5BF9\u8BDD\u6A21\u5F0F",
+                onClick: () => studioMode.close(),
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(GlyphChat, {}),
+                  "\u5BF9\u8BDD"
+                ]
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+              "button",
+              {
+                type: "button",
+                className: "cs-seg-btn",
+                "data-on": open2,
+                "aria-pressed": open2,
+                title: open2 ? "\u5F53\u524D\uFF1A\u77ED\u5267\u5DE5\u573A" : "\u6253\u5F00\u77ED\u5267\u5DE5\u573A",
+                onClick: () => studioMode.open(),
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(GlyphClapper, {}),
+                  "\u77ED\u5267\u5DE5\u573A"
+                ]
+              }
+            )
+          ]
+        }
+      );
+    }
+
+    // src/client/BatchWriteDialog.tsx
+    var React7 = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives6 = require("@deepseek-ai/dsh-client-ui-primitives");
+    var import_jsx_runtime8 = require("react/jsx-runtime");
+    function BatchWriteDialog({ open: open2, episodes, onClose, onStart }) {
+      const have = episodes.length;
+      const [targetCount, setTargetCount] = React7.useState(have);
+      const [overwrite, setOverwrite] = React7.useState(false);
+      React7.useEffect(() => {
+        if (open2) {
+          setTargetCount(Math.max(1, have));
+          setOverwrite(false);
+        }
+      }, [open2, have]);
+      const target = Math.max(1, Math.floor(targetCount) || 1);
+      const willWrite = [];
+      for (const e of episodes) {
+        if (e.idx > target) continue;
+        if (overwrite || e.shotCount === 0) willWrite.push(e.idx);
+      }
+      for (let i = have + 1; i <= target; i++) willWrite.push(i);
+      willWrite.sort((a, b) => a - b);
+      const created = Math.max(0, target - have);
+      const summary = willWrite.length === 0 ? "\u8FD9\u4E9B\u96C6\u90FD\u5DF2\u7ECF\u6709\u5267\u672C\u4E86\u3002\u60F3\u91CD\u5199\u7684\u8BDD\uFF0C\u52FE\u4E0A\u4E0B\u9762\u90A3\u4E00\u9879\u3002" : `\u5C06\u987A\u5E8F\u5199 ${willWrite.length} \u96C6\uFF1A\u7B2C ${willWrite.join("\u3001")} \u96C6` + (created > 0 ? `\uFF08\u5176\u4E2D ${created} \u96C6\u662F\u65B0\u5EFA\u7684\uFF09` : "");
+      return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        import_dsh_client_ui_primitives6.Modal,
+        {
+          open: open2,
+          onClose,
+          title: "\u4E00\u952E\u5199\u5168\u90E8\u5267\u96C6",
+          closeLabel: "\u5173\u95ED",
+          description: "\u6309\u96C6\u53F7\u987A\u5E8F\u5199\uFF0C\u6BCF\u4E00\u96C6\u90FD\u63A5\u7740\u524D\u4E00\u96C6\u7684\u5267\u60C5\u2014\u2014\u6240\u4EE5\u8981\u82B1\u4E9B\u65F6\u95F4\uFF0C\u4E00\u96C6\u7EA6 1~2 \u5206\u949F\u3002",
+          footer: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_dsh_client_ui_primitives6.Button, { variant: "ghost", onClick: onClose, children: "\u53D6\u6D88" }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+              import_dsh_client_ui_primitives6.Button,
+              {
+                variant: "primary",
+                disabled: willWrite.length === 0,
+                onClick: () => onStart({ targetCount: target, overwrite }),
+                children: [
+                  "\u5F00\u59CB\u5199 ",
+                  willWrite.length,
+                  " \u96C6"
+                ]
+              }
+            )
+          ] }),
+          children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "cs-batch", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "cs-batch-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-batch-label", children: "\u5199\u5230\u7B2C" }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                "input",
+                {
+                  className: "cs-in cs-in-num",
+                  type: "number",
+                  min: 1,
+                  max: 99,
+                  value: targetCount,
+                  onChange: (e) => setTargetCount(Number(e.target.value))
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-batch-label", children: "\u96C6" }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-card-note", children: created > 0 ? `\u4F1A\u65B0\u5EFA ${created} \u96C6` : `\u5F53\u524D\u5171 ${have} \u96C6` })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "cs-batch-check", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "checkbox", checked: overwrite, onChange: (e) => setOverwrite(e.target.checked) }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+                "\u91CD\u5199\u5DF2\u6709\u5267\u672C\u7684\u96C6",
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-card-note", children: " \xB7 \u4F1A\u8986\u76D6\u8FD9\u4E9B\u96C6\u7684\u5206\u955C\u4E0E\u5DF2\u586B\u63D0\u793A\u8BCD" })
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "cs-batch-summary", "data-empty": willWrite.length === 0, children: summary })
+          ] })
+        }
+      );
+    }
+
+    // src/client/seriesDraft.ts
+    var React8 = __toESM(require("react"), 1);
+    function seedOf2(series) {
+      return [
+        series?.project?.id ?? "",
+        series?.project?.updatedAt ?? 0,
+        series?.characters?.length ?? 0
+      ].join(":");
+    }
+    function normalizeCast(series) {
+      return (series?.characters ?? []).map((c) => ({
+        id: c.id,
+        name: c.name ?? "",
+        appearance: c.appearance ?? "",
+        refUrl: c.refUrl,
+        status: c.status
+      }));
+    }
+    function fingerprint2(title, synopsis, stylePrefix, cast) {
+      return JSON.stringify([title, synopsis, stylePrefix, cast.map((c) => [c.name, c.appearance])]);
+    }
+    function useSeriesDraft(series) {
+      const key = seedOf2(series);
+      const [seed, setSeed] = React8.useState(key);
+      const [title, setTitle] = React8.useState(series?.project?.title ?? "");
+      const [synopsis, setSynopsis] = React8.useState(series?.project?.synopsis ?? "");
+      const [stylePrefix, setStylePrefix] = React8.useState(series?.project?.stylePrefix ?? "");
+      const [cast, setCast] = React8.useState(() => normalizeCast(series));
+      const [baseline, setBaseline] = React8.useState(() => fingerprint2(series?.project?.title ?? "", series?.project?.synopsis ?? "", series?.project?.stylePrefix ?? "", normalizeCast(series)));
+      if (seed !== key) {
+        const nextCast = normalizeCast(series);
+        setSeed(key);
+        setTitle(series?.project?.title ?? "");
+        setSynopsis(series?.project?.synopsis ?? "");
+        setStylePrefix(series?.project?.stylePrefix ?? "");
+        setCast(nextCast);
+        setBaseline(fingerprint2(series?.project?.title ?? "", series?.project?.synopsis ?? "", series?.project?.stylePrefix ?? "", nextCast));
+      }
+      const current = fingerprint2(title, synopsis, stylePrefix, cast);
+      return {
+        title,
+        setTitle,
+        synopsis,
+        setSynopsis,
+        stylePrefix,
+        setStylePrefix,
+        cast,
+        renameMember(index, name2) {
+          setCast((cs) => cs.map((c, i) => i === index ? { ...c, name: name2 } : c));
+        },
+        setAppearance(index, appearance) {
+          setCast((cs) => cs.map((c, i) => i === index ? { ...c, appearance } : c));
+        },
+        addMember() {
+          setCast((cs) => [...cs, { name: "", appearance: "" }]);
+        },
+        removeMember(index) {
+          setCast((cs) => cs.filter((_, i) => i !== index));
+        },
+        dirty: current !== baseline,
+        validate() {
+          const names = cast.map((c) => c.name.trim());
+          if (names.some((n) => n === "")) return "\u89D2\u8272\u540D\u4E0D\u80FD\u4E3A\u7A7A";
+          if (new Set(names).size !== names.length) return "\u89D2\u8272\u540D\u4E0D\u80FD\u91CD\u590D";
+          return null;
+        },
+        payload() {
+          return {
+            title,
+            synopsis,
+            stylePrefix,
+            characters: cast.map((c) => ({ name: c.name.trim(), appearance: c.appearance }))
+          };
+        },
+        markSaved() {
+          setBaseline(current);
+        }
+      };
+    }
+
+    // src/client/StudioView.tsx
+    var import_jsx_runtime9 = require("react/jsx-runtime");
+    var ASIDE_WIDTH = "352px";
+    function StudioView({ api }) {
+      const [projects, setProjects] = React9.useState([]);
+      const [projectId, setProjectId] = React9.useState(null);
+      const [episodeId, setEpisodeId] = React9.useState(null);
+      const [sentence, setSentence] = React9.useState("");
+      const [genBusy, setGenBusy] = React9.useState(false);
+      const [saveBusy, setSaveBusy] = React9.useState(false);
+      const [series, setSeries] = React9.useState(null);
+      const [story, setStory] = React9.useState(null);
+      const [run, setRun] = React9.useState(null);
+      const [log, setLog] = React9.useState("");
+      const [asideOpen, setAsideOpen] = React9.useState(true);
+      const [confirm, setConfirm] = React9.useState(null);
+      const [batchOpen, setBatchOpen] = React9.useState(false);
+      const [batch, setBatch] = React9.useState(null);
+      const { notify, node: toastNode } = useToast();
+      const seriesDraft = useSeriesDraft(series);
+      const draft = useScriptDraft(story);
+      const refreshProjects = React9.useCallback(async () => {
+        try {
+          setProjects(await api.projectList());
+        } catch (e) {
+          notify("\u9879\u76EE\u5217\u8868\u52A0\u8F7D\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      }, [api, notify]);
+      React9.useEffect(() => {
+        void refreshProjects();
+      }, [refreshProjects]);
+      const [env, setEnv] = React9.useState(null);
+      React9.useEffect(() => {
+        void api.envStatus().then(setEnv).catch(() => setEnv({ arkKey: true, ffmpeg: true }));
+      }, [api]);
+      const seriesSeq = React9.useRef(0);
+      const loadSeries = React9.useCallback(async (pid) => {
+        const seq = ++seriesSeq.current;
+        try {
+          const data = await api.projectGet({ id: pid });
+          if (seq !== seriesSeq.current) return;
+          setSeries(data);
+        } catch (e) {
+          notify("\u5267\u8BBE\u5B9A\u52A0\u8F7D\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      }, [api, notify]);
+      React9.useEffect(() => {
+        if (projectId === null) {
+          setBatch(null);
+          return;
+        }
+        let alive = true;
+        void api.seriesScriptStatus({ projectId }).then((st) => {
+          if (alive) setBatch(st);
+        }).catch(() => {
+          if (alive) setBatch(null);
+        });
+        return () => {
+          alive = false;
+        };
+      }, [api, projectId]);
+      const batchRunning = batch !== null && batch.status === "running";
+      React9.useEffect(() => {
+        if (!batchRunning || projectId === null) return;
+        let lastDone = batch?.done ?? 0;
+        const t = setInterval(async () => {
+          try {
+            const st = await api.seriesScriptStatus({ projectId });
+            if (st === null) {
+              setBatch(null);
+              return;
+            }
+            if (st.status !== "running") {
+              clearInterval(t);
+              await loadSeries(projectId);
+              await refreshProjects();
+              setBatch(st);
+              const msg = st.status === "completed" ? `\u5168\u90E8\u5199\u5B8C\u4E86\uFF0C\u5171 ${st.done} \u96C6` : st.status === "cancelled" ? `\u5DF2\u505C\u6B62\uFF0C\u5DF2\u5199\u597D ${st.done} \u96C6` : st.error ?? "\u6279\u91CF\u5199\u4F5C\u5931\u8D25";
+              setLog(msg);
+              notify(msg, st.status === "failed");
+              return;
+            }
+            setBatch(st);
+            if (st.done !== lastDone) {
+              lastDone = st.done;
+              void loadSeries(projectId);
+              void refreshProjects();
+            }
+          } catch {
+          }
+        }, 2500);
+        return () => clearInterval(t);
+      }, [batchRunning, projectId, api, loadSeries, refreshProjects, notify]);
+      const loadSeq = React9.useRef(0);
+      const loadEpisode = React9.useCallback(async (epId, keepRun = false) => {
+        const seq = ++loadSeq.current;
+        const data = await api.episodeStoryboardGet({ episodeId: epId });
+        if (seq !== loadSeq.current) return;
+        setStory(data);
+        if (keepRun) return;
+        const latest = data.latestRun;
+        if (!latest) {
+          setRun(null);
+          return;
+        }
+        setRun({ id: latest.id, status: latest.status });
+        if (latest.status === "running") return;
+        void api.runStatus({ runId: latest.id }).then((s) => {
+          if (seq !== loadSeq.current) return;
+          setRun({ id: latest.id, status: s.run.status, data: s });
+        }).catch(() => {
+        });
+      }, [api]);
+      React9.useEffect(() => {
+        if (!run || run.status !== "running") return;
+        const MAX_CONSECUTIVE_ERRORS = 5;
+        let errors = 0;
+        const t = setInterval(async () => {
+          try {
+            const s = await api.runStatus({ runId: run.id });
+            errors = 0;
+            setRun({ id: run.id, status: s.run.status, data: s });
+            if (["completed", "failed", "cancelled", "paused"].includes(s.run.status)) {
+              clearInterval(t);
+              if (episodeId) void loadEpisode(episodeId, true);
+              const done = s.run.status === "completed";
+              const msg = done ? "\u672C\u96C6\u751F\u6210\u5B8C\u6210\uFF0C\u4EA4\u4ED8\u7269\u89C1\u53F3\u680F" : s.run.status === "paused" ? "\u5DF2\u6682\u505C\uFF0C\u53EF\u70B9\u300C\u7EE7\u7EED\u751F\u6210\u300D\u63A5\u7740\u8DD1" : s.run.status === "cancelled" ? "\u5DF2\u53D6\u6D88" : "\u751F\u6210\u5931\u8D25\uFF1A" + (s.run?.error ?? "\u672A\u77E5\u539F\u56E0");
+              setLog(msg);
+              notify(msg, !done && s.run.status !== "paused" && s.run.status !== "cancelled");
+            }
+          } catch (e) {
+            errors += 1;
+            if (errors >= MAX_CONSECUTIVE_ERRORS) {
+              clearInterval(t);
+              setLog(`\u72B6\u6001\u67E5\u8BE2\u8FDE\u7EED\u5931\u8D25 ${errors} \u6B21\uFF0C\u5DF2\u505C\u6B62\u8F6E\u8BE2\uFF1A` + String(e));
+            }
+          }
+        }, 2e3);
+        return () => clearInterval(t);
+      }, [run?.id, run?.status, episodeId, api, loadEpisode, notify]);
+      const running = run?.status === "running";
+      const paused = run?.status === "paused";
+      const locked = running || genBusy || batchRunning;
+      const seriesReady = series !== null && series.project?.id === projectId;
+      const storyReady = story !== null && story.episode?.id === episodeId;
+      const cast = seriesReady ? series.characters : storyReady ? story.characters : [];
+      const stylePrefix = seriesReady ? series.project.stylePrefix : storyReady ? story.project.stylePrefix : "";
+      const seriesEpisodes = seriesReady ? series.episodes : [];
+      const selectedProject = projects.find((p) => p.id === projectId) ?? null;
+      const selectedEpisode = (selectedProject?.episodes ?? []).find((e) => e.id === episodeId) ?? null;
+      const openProject = React9.useCallback((pid) => {
+        setProjectId(pid);
+        setEpisodeId(null);
+        setStory(null);
+        setRun(null);
+        setLog("");
+        setSentence("");
+        void loadSeries(pid);
+      }, [loadSeries]);
+      const openEpisode = React9.useCallback((pid, epId) => {
+        setProjectId(pid);
+        setEpisodeId(epId);
+        setLog("");
+        setSentence("");
+        void loadEpisode(epId);
+        if (series?.project?.id !== pid) void loadSeries(pid);
+      }, [loadEpisode, loadSeries, series]);
+      const doGenerateBible = React9.useCallback(async () => {
+        if (projectId === null) return;
+        const text = sentence.trim();
+        if (text === "") {
+          notify("\u5148\u5199\u4E00\u53E5\u8BDD\u6897\u6982", true);
+          return;
+        }
+        setGenBusy(true);
+        setLog("\u6B63\u5728\u7ACB\u9879\uFF1A\u5199\u5267\u540D\u3001\u5168\u5267\u4E3B\u7EBF\u4E0E\u89D2\u8272\u73ED\u5E95\u2026");
+        try {
+          const r = await api.projectBibleGenerate({ projectId, oneSentence: text });
+          if (!r.ok) {
+            setLog("\u7ACB\u9879\u5931\u8D25\uFF1A" + r.error);
+            notify("\u7ACB\u9879\u5931\u8D25\uFF1A" + r.error, true);
+            return;
+          }
+          await loadSeries(projectId);
+          await refreshProjects();
+          setLog("\u5267\u8BBE\u5B9A\u5DF2\u751F\u6210\uFF0C\u53EF\u4EE5\u5F00\u59CB\u5199\u7B2C 1 \u96C6\u4E86");
+          notify("\u5267\u8BBE\u5B9A\u5DF2\u751F\u6210");
+        } catch (e) {
+          setLog("\u7ACB\u9879\u5931\u8D25\uFF1A" + String(e));
+          notify("\u7ACB\u9879\u5931\u8D25\uFF1A" + String(e), true);
+        } finally {
+          setGenBusy(false);
+        }
+      }, [api, projectId, sentence, loadSeries, refreshProjects, notify]);
+      const requestGenerateBible = () => {
+        if (sentence.trim() === "") {
+          notify("\u5148\u5199\u4E00\u53E5\u8BDD\u6897\u6982", true);
+          return;
+        }
+        if (seriesDraft.cast.length === 0) {
+          void doGenerateBible();
+          return;
+        }
+        setConfirm({
+          title: "\u91CD\u65B0\u751F\u6210\u5267\u8BBE\u5B9A\uFF1F",
+          description: "\u5267\u540D\u3001\u5168\u5267\u4E3B\u7EBF\u4E0E\u98CE\u683C\u8BCD\u4F1A\u88AB\u8986\u76D6\uFF1B\u73ED\u5E95\u6309\u540D\u5B57\u5BF9\u9F50\u2014\u2014\u540C\u540D\u89D2\u8272\u4FDD\u7559\u5DF2\u6709\u5B9A\u5986\u56FE\uFF0C\u65B0\u5267\u672C\u91CC\u6CA1\u6709\u7684\u89D2\u8272\u4F1A\u88AB\u79FB\u9664\u3002\u5DF2\u5199\u597D\u7684\u5404\u96C6\u5206\u955C\u4E0D\u53D7\u5F71\u54CD\u3002",
+          confirmLabel: "\u8986\u76D6\u5E76\u91CD\u65B0\u751F\u6210",
+          danger: true,
+          onConfirm: doGenerateBible
+        });
+      };
+      const doSaveSeries = React9.useCallback(async () => {
+        if (projectId === null || saveBusy || !seriesReady) return;
+        const bad = seriesDraft.validate();
+        if (bad !== null) {
+          notify(bad, true);
+          return;
+        }
+        setSaveBusy(true);
+        try {
+          await api.projectSave({ id: projectId, ...seriesDraft.payload() });
+          seriesDraft.markSaved();
+          await loadSeries(projectId);
+          await refreshProjects();
+          setLog("\u5267\u8BBE\u5B9A\u5DF2\u4FDD\u5B58");
+          notify("\u5267\u8BBE\u5B9A\u5DF2\u4FDD\u5B58");
+        } catch (e) {
+          notify("\u4FDD\u5B58\u5931\u8D25\uFF1A" + String(e), true);
+        } finally {
+          setSaveBusy(false);
+        }
+      }, [api, projectId, seriesDraft, seriesReady, saveBusy, loadSeries, refreshProjects, notify]);
+      const startBatchWrite = async (plan) => {
+        if (projectId === null) return;
+        setBatchOpen(false);
+        setLog("\u6279\u91CF\u5199\u4F5C\u5DF2\u542F\u52A8\uFF0C\u6309\u96C6\u53F7\u987A\u5E8F\u5199\u2026");
+        try {
+          setBatch(await api.seriesScriptStart({ projectId, ...plan }));
+          await refreshProjects();
+          await loadSeries(projectId);
+        } catch (e) {
+          setLog("\u542F\u52A8\u5931\u8D25\uFF1A" + String(e));
+          notify(String(e).replace(/^Error:\s*/, ""), true);
+        }
+      };
+      const stopBatchWrite = async () => {
+        if (projectId === null) return;
+        try {
+          const r = await api.seriesScriptCancel({ projectId });
+          setLog(r.note);
+          setBatch(await api.seriesScriptStatus({ projectId }));
+        } catch (e) {
+          notify("\u505C\u6B62\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      };
+      const doGenerateEpisode = React9.useCallback(async () => {
+        if (episodeId === null) return;
+        setGenBusy(true);
+        setLog(seriesDraft.cast.length === 0 ? "\u6B63\u5728\u7ACB\u9879\u5E76\u5199\u7B2C 1 \u96C6\uFF0C\u7EA6 1~3 \u5206\u949F\u2026" : "\u6B63\u5728\u5199\u672C\u96C6\u5267\u672C\uFF0C\u7EA6 1~2 \u5206\u949F\u2026");
+        try {
+          const r = await api.episodeScriptGenerate({ episodeId, hint: sentence.trim() });
+          if (!r.ok) {
+            setLog("\u5267\u672C\u751F\u6210\u5931\u8D25\uFF1A" + r.error);
+            notify("\u5267\u672C\u751F\u6210\u5931\u8D25\uFF1A" + r.error, true);
+            return;
+          }
+          await loadEpisode(episodeId);
+          if (r.bibleCreated === true && projectId !== null) {
+            await loadSeries(projectId);
+            await refreshProjects();
+          }
+          setSentence("");
+          setLog("\u672C\u96C6\u5267\u672C\u5DF2\u751F\u6210\uFF0C\u68C0\u67E5\u65E0\u8BEF\u540E\u5C31\u80FD\u751F\u6210\u672C\u96C6");
+          notify(r.bibleCreated === true ? "\u5DF2\u7ACB\u9879\u5E76\u5199\u597D\u7B2C 1 \u96C6" : "\u672C\u96C6\u5267\u672C\u5DF2\u751F\u6210");
+        } catch (e) {
+          setLog("\u5267\u672C\u751F\u6210\u5931\u8D25\uFF1A" + String(e));
+          notify("\u5267\u672C\u751F\u6210\u5931\u8D25\uFF1A" + String(e), true);
+        } finally {
+          setGenBusy(false);
+        }
+      }, [api, episodeId, projectId, sentence, seriesDraft.cast.length, loadEpisode, loadSeries, refreshProjects, notify]);
+      const requestGenerateEpisode = () => {
+        if (draft.shots.length === 0) {
+          void doGenerateEpisode();
+          return;
+        }
+        setConfirm({
+          title: "\u91CD\u5199\u8FD9\u4E00\u96C6\uFF1F",
+          description: "\u672C\u96C6\u5DF2\u6709\u7684\u5206\u955C\u548C\u63D0\u793A\u8BCD\u4F1A\u88AB\u6574\u4F53\u8986\u76D6\uFF0C\u5DF2\u751F\u6210\u7684\u753B\u9762\u4E5F\u9700\u8981\u91CD\u505A\u3002\u5267\u8BBE\u5B9A\u4E0E\u73ED\u5E95\u4E0D\u53D7\u5F71\u54CD\u3002",
+          confirmLabel: "\u8986\u76D6\u5E76\u91CD\u5199",
+          danger: true,
+          onConfirm: doGenerateEpisode
+        });
+      };
+      const doSaveEpisode = React9.useCallback(async () => {
+        if (episodeId === null || saveBusy || !storyReady) return;
+        const bad = draft.validate();
+        if (bad !== null) {
+          notify(bad, true);
+          return;
+        }
+        setSaveBusy(true);
+        try {
+          const { episode, shots } = draft.payload();
+          await api.episodeStoryboardSave({ episodeId, episode, shots });
+          draft.markSaved();
+          await loadEpisode(episodeId, true);
+          await refreshProjects();
+          setLog("\u672C\u96C6\u5DF2\u4FDD\u5B58");
+          notify("\u672C\u96C6\u5DF2\u4FDD\u5B58");
+        } catch (e) {
+          notify("\u4FDD\u5B58\u5931\u8D25\uFF1A" + String(e), true);
+        } finally {
+          setSaveBusy(false);
+        }
+      }, [api, episodeId, draft, storyReady, saveBusy, loadEpisode, refreshProjects, notify]);
+      const saveRef = React9.useRef(() => {
+      });
+      saveRef.current = () => {
+        if (locked) return;
+        if (episodeId !== null) {
+          if (draft.dirty) void doSaveEpisode();
+        } else if (seriesDraft.dirty) void doSaveSeries();
+      };
+      React9.useEffect(() => {
+        const onKey = (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+            e.preventDefault();
+            saveRef.current();
+          }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+      }, []);
+      const doRun = async () => {
+        if (episodeId === null || !storyReady) return;
+        if (draft.dirty) {
+          notify("\u6709\u672A\u4FDD\u5B58\u7684\u6539\u52A8\uFF0C\u5148\u4FDD\u5B58\u518D\u751F\u6210", true);
+          return;
+        }
+        setLog("\u672C\u96C6\u751F\u6210\u5DF2\u542F\u52A8\u2026");
+        try {
+          const { runId } = await api.runStart({ episodeId });
+          setRun({ id: runId, status: "running" });
+        } catch (e) {
+          setLog("\u542F\u52A8\u5931\u8D25\uFF1A" + String(e));
+          notify("\u542F\u52A8\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      };
+      const doStop = async (kind) => {
+        if (!run?.id) return;
+        setLog(kind === "pause" ? "\u6B63\u5728\u6682\u505C\u2026" : "\u6B63\u5728\u53D6\u6D88\u2026");
+        try {
+          const r = kind === "pause" ? await api.runPause({ runId: run.id }) : await api.runCancel({ runId: run.id });
+          setLog(r.note);
+          setRun({ id: run.id, status: kind === "pause" ? "paused" : "cancelled" });
+          if (episodeId) await loadEpisode(episodeId, true);
+        } catch (e) {
+          notify((kind === "pause" ? "\u6682\u505C" : "\u53D6\u6D88") + "\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      };
+      const doResume = async () => {
+        if (episodeId === null) return;
+        setLog("\u7EE7\u7EED\u751F\u6210\uFF0C\u5DF2\u5B8C\u6210\u7684\u5206\u955C\u4F1A\u81EA\u52A8\u8DF3\u8FC7\u2026");
+        try {
+          const { runId } = await api.runResume({ episodeId });
+          setRun({ id: runId, status: "running" });
+        } catch (e) {
+          notify("\u7EE7\u7EED\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      };
+      const addEpisode = React9.useCallback(async (pid) => {
+        try {
+          const ep = await api.episodeCreate({ projectId: pid });
+          await refreshProjects();
+          if (series?.project?.id === pid) await loadSeries(pid);
+          openEpisode(pid, ep.id);
+          notify("\u5DF2\u65B0\u589E\u4E00\u96C6");
+        } catch (e) {
+          notify("\u65B0\u589E\u5267\u96C6\u5931\u8D25\uFF1A" + String(e), true);
+        }
+      }, [api, refreshProjects, loadSeries, openEpisode, series, notify]);
+      const requestRemoveEpisode = (ep) => {
+        setConfirm({
+          title: `\u5220\u9664\u7B2C ${ep.idx} \u96C6${ep.title ? `\u300C${ep.title}\u300D` : ""}\uFF1F`,
+          description: "\u672C\u96C6\u7684\u5206\u955C\u4E0E\u5DF2\u751F\u6210\u7684\u7D20\u6750\u8BB0\u5F55\u4F1A\u4E00\u5E76\u5220\u9664\uFF1B\u540E\u9762\u7684\u96C6\u53F7\u4F1A\u81EA\u52A8\u5F80\u524D\u987A\u5EF6\u3002\u5267\u8BBE\u5B9A\u4E0E\u73ED\u5E95\u4E0D\u53D7\u5F71\u54CD\u3002",
+          confirmLabel: "\u5220\u9664\u8FD9\u4E00\u96C6",
+          danger: true,
+          onConfirm: async () => {
+            try {
+              await api.episodeDelete({ id: ep.id });
+              await refreshProjects();
+              if (projectId !== null) await loadSeries(projectId);
+              if (episodeId === ep.id) {
+                setEpisodeId(null);
+                setStory(null);
+                setRun(null);
+              }
+              notify("\u5DF2\u5220\u9664\u8BE5\u96C6");
+            } catch (e) {
+              notify("\u5220\u9664\u5931\u8D25\uFF1A" + String(e), true);
+            }
+          }
+        });
+      };
+      const requestRemoveSeries = () => {
+        if (projectId === null) return;
+        const name2 = selectedProject?.title ?? seriesDraft.title;
+        setConfirm({
+          title: `\u5220\u9664\u300C${name2}\u300D\uFF1F`,
+          description: "\u8FD9\u90E8\u5267\u7684\u5168\u90E8\u5267\u96C6\u3001\u73ED\u5E95\u3001\u5206\u955C\u4E0E\u5DF2\u751F\u6210\u7684\u7D20\u6750\u8BB0\u5F55\u90FD\u4F1A\u4E00\u5E76\u5220\u9664\uFF0C\u4E14\u65E0\u6CD5\u6062\u590D\u3002",
+          confirmLabel: "\u5220\u9664\u6574\u90E8\u5267",
+          danger: true,
+          onConfirm: async () => {
+            try {
+              await api.projectDelete({ id: projectId });
+              await refreshProjects();
+              setProjectId(null);
+              setEpisodeId(null);
+              setSeries(null);
+              setStory(null);
+              setRun(null);
+              setLog("");
+              notify("\u5DF2\u5220\u9664\u6574\u90E8\u5267");
+            } catch (e) {
+              notify("\u5220\u9664\u5931\u8D25\uFF1A" + String(e), true);
+            }
+          }
+        });
+      };
+      const requestRemoveCastMember = (index) => {
+        const member = seriesDraft.cast[index];
+        if (!member) return;
+        setConfirm({
+          title: `\u628A\u300C${member.name || "\u8FD9\u4F4D\u89D2\u8272"}\u300D\u79FB\u51FA\u73ED\u5E95\uFF1F`,
+          description: "\u4FDD\u5B58\u540E\u8BE5\u89D2\u8272\u7684\u5B9A\u5986\u56FE\u4F1A\u88AB\u5220\u9664\uFF1B\u5404\u96C6\u5206\u955C\u91CC\u5BF9\u5B83\u7684\u5F15\u7528\u9700\u8981\u4F60\u81EA\u5DF1\u6539\u6389\u3002",
+          confirmLabel: "\u79FB\u51FA\u73ED\u5E95",
+          danger: true,
+          onConfirm: () => {
+            seriesDraft.removeMember(index);
+          }
+        });
+      };
+      const requestRemoveShot = (index) => {
+        if (draft.shots.length <= MIN_SHOTS) {
+          notify(`\u5206\u955C\u4E0D\u80FD\u5C11\u4E8E ${MIN_SHOTS} \u4E2A\uFF08\u751F\u6210\u672C\u96C6\u7684\u4E0B\u9650\uFF09`, true);
+          return;
+        }
+        setConfirm({
+          title: `\u5220\u9664\u7B2C ${index + 1} \u955C\uFF1F`,
+          description: "\u89C6\u9891\u6BB5\u662F\u9996\u5C3E\u5E27\u76F8\u8FDE\u7684\uFF0C\u76F8\u90BB\u955C\u5934\u5DF2\u751F\u6210\u7684\u89C6\u9891\u4F1A\u4F5C\u5E9F\u5E76\u9700\u8981\u91CD\u65B0\u751F\u6210\u3002",
+          confirmLabel: "\u5220\u9664\u8FD9\u4E00\u955C",
+          danger: true,
+          onConfirm: () => {
+            draft.removeShot(index);
+          }
+        });
+      };
+      if (env !== null && !env.arkKey) {
+        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-root", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(StudioTopBar, { crumbs: null, asideOpen: false, onToggleAside: null, onOpenProject: null }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { flex: 1, display: "grid", placeItems: "center", padding: 40 }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-alert", style: { maxWidth: 560 }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconWarningOutline16, { size: 16 }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { fontWeight: 600, marginBottom: 4 }, children: "\u7F3A\u5C11 ARK_API_KEY" }),
+              "\u8BF7\u5728 ",
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-code", children: "/Users/jerry/Desktop/product/duanju-dreamfactory/.env" }),
+              " \u91CC\u914D\u7F6E\u706B\u5C71\u65B9\u821F\u5BC6\u94A5\uFF0C \u7136\u540E\u91CD\u542F ",
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-code", children: "npm run web" }),
+              "\u3002"
+            ] })
+          ] }) })
+        ] });
+      }
+      const inEpisode = episodeId !== null;
+      const inProject = projectId !== null;
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-root", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          StudioTopBar,
+          {
+            crumbs: selectedProject === null ? null : {
+              project: selectedProject.title,
+              episode: selectedEpisode === null ? null : `\u7B2C${selectedEpisode.idx}\u96C6${selectedEpisode.title ? " \xB7 " + selectedEpisode.title : ""}`
+            },
+            asideOpen,
+            onToggleAside: () => setAsideOpen((v) => !v),
+            onOpenProject: inEpisode && projectId !== null ? () => openProject(projectId) : null
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+          "div",
+          {
+            className: "cs-body",
+            "data-aside": asideOpen ? "open" : "closed",
+            style: { ["--cs-aside"]: asideOpen ? ASIDE_WIDTH : "0px" },
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                ProjectRail,
+                {
+                  api,
+                  projects,
+                  refresh: refreshProjects,
+                  projectId,
+                  episodeId,
+                  busy: locked,
+                  ask: setConfirm,
+                  notify,
+                  onOpenProject: openProject,
+                  onOpenEpisode: openEpisode,
+                  onAddEpisode: addEpisode,
+                  requestRemoveEpisode,
+                  onProjectDeleted: () => {
+                    setProjectId(null);
+                    setEpisodeId(null);
+                    setSeries(null);
+                    setStory(null);
+                    setRun(null);
+                    setLog("");
+                  }
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("main", { className: "cs-main", children: !inProject ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-hero", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-hero-mark", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(GlyphClapper, { size: 26 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h1", { className: "cs-hero-title", children: "\u4E00\u90E8\u5267\uFF0C\u5F88\u591A\u96C6" }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { className: "cs-hero-sub", children: "\u5DE6\u8FB9\u9009\u4E00\u90E8\u5267\uFF0C\u6216\u65B0\u5EFA\u4E00\u4E2A\u9879\u76EE\u3002\u4E00\u53E5\u8BDD\u7ACB\u9879\uFF0C\u5DE5\u573A\u4F1A\u5B9A\u4E0B\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u89D2\u8272\u73ED\u5E95\uFF1B \u4E4B\u540E\u6BCF\u52A0\u4E00\u96C6\uFF0C\u90FD\u4F1A\u63A5\u7740\u524D\u9762\u7684\u5267\u60C5\u5F80\u4E0B\u5199\uFF0C\u4EBA\u7269\u548C\u753B\u98CE\u5168\u5267\u7EDF\u4E00\u3002" })
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-scroll", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-canvas", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-composer", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                      "input",
+                      {
+                        value: sentence,
+                        disabled: locked,
+                        placeholder: inEpisode ? draft.shots.length > 0 ? "\u60F3\u600E\u4E48\u6539\u8FD9\u4E00\u96C6\uFF1F\uFF08\u7559\u7A7A\u5219\u987A\u7740\u524D\u60C5\u91CD\u5199\uFF09" : "\u8FD9\u4E00\u96C6\u60F3\u6F14\u4EC0\u4E48\uFF1F\u7559\u7A7A\u5219\u987A\u7740\u524D\u60C5\u81EA\u52A8\u63A5" : "\u4E00\u53E5\u8BDD\u6897\u6982\uFF0C\u4F8B\u5982\uFF1A\u9738\u9053\u603B\u88C1\u7231\u4E0A\u9152\u5427\u5C0F\u59B9\u7684\u723D\u5267",
+                        onChange: (e) => setSentence(e.target.value),
+                        onKeyDown: (e) => {
+                          if (e.key !== "Enter" || locked) return;
+                          if (inEpisode) requestGenerateEpisode();
+                          else requestGenerateBible();
+                        }
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                      import_dsh_client_ui_primitives7.Button,
+                      {
+                        variant: "primary",
+                        disabled: locked || !inEpisode && sentence.trim() === "",
+                        onClick: inEpisode ? requestGenerateEpisode : requestGenerateBible,
+                        icon: genBusy ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconLoadingOutline16, { size: 16, className: "cs-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconSparkle16, { size: 16 }),
+                        children: genBusy ? "\u751F\u6210\u4E2D" : inEpisode ? draft.shots.length > 0 ? "\u91CD\u5199\u672C\u96C6" : "\u751F\u6210\u672C\u96C6\u5267\u672C" : seriesDraft.cast.length > 0 ? "\u91CD\u65B0\u7ACB\u9879" : "\u751F\u6210\u5267\u8BBE\u5B9A"
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-composer-hint", children: inEpisode ? draft.shots.length > 0 ? "\u91CD\u5199\u4F1A\u8986\u76D6\u8FD9\u4E00\u96C6\u7684\u5206\u955C\uFF1B\u5267\u8BBE\u5B9A\u4E0E\u73ED\u5E95\u4E0D\u53D7\u5F71\u54CD\u3002" : "\u4F1A\u5E26\u7740\u5267\u8BBE\u5B9A\u4E0E\u524D\u9762\u5404\u96C6\u7684\u5267\u60C5\u6765\u5199\uFF0C\u4EBA\u7269\u53EA\u4ECE\u73ED\u5E95\u91CC\u6311\u3002" : seriesDraft.cast.length > 0 ? "\u91CD\u65B0\u7ACB\u9879\u4F1A\u8986\u76D6\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u98CE\u683C\u8BCD\uFF0C\u5E76\u6309\u540D\u5B57\u5BF9\u9F50\u73ED\u5E95\u3002" : "\u5148\u7ACB\u9879\uFF1A\u5B9A\u4E0B\u5267\u540D\u3001\u5168\u5267\u4E3B\u7EBF\u3001\u7EDF\u4E00\u98CE\u683C\u8BCD\u548C\u89D2\u8272\u73ED\u5E95\uFF0C\u4E4B\u540E\u6BCF\u4E00\u96C6\u90FD\u6309\u5B83\u6765\u5199\u3002" }),
+                  inEpisode ? storyReady ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    ScriptEditor,
+                    {
+                      draft,
+                      cast,
+                      stylePrefix,
+                      disabled: locked,
+                      onOpenSeries: () => {
+                        if (projectId !== null) openProject(projectId);
+                      },
+                      requestRemoveShot
+                    }
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-skeleton", "aria-label": "\u52A0\u8F7D\u4E2D", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {})
+                  ] }) : seriesReady ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    SeriesView,
+                    {
+                      draft: seriesDraft,
+                      episodes: seriesEpisodes,
+                      disabled: locked,
+                      onOpenEpisode: (epId) => {
+                        if (projectId !== null) openEpisode(projectId, epId);
+                      },
+                      onAddEpisode: () => {
+                        if (projectId !== null) void addEpisode(projectId);
+                      },
+                      requestRemoveEpisode,
+                      requestRemoveCastMember,
+                      requestRemoveSeries,
+                      batch
+                    }
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-skeleton", "aria-label": "\u52A0\u8F7D\u4E2D", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {})
+                  ] })
+                ] }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-dock", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-dock-inner", children: inEpisode ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-dock-meta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+                      draft.shots.length,
+                      " \u955C"
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(SaveState, { dirty: draft.dirty }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-dock-msg", title: log, children: log })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    import_dsh_client_ui_primitives7.Button,
+                    {
+                      variant: "outline",
+                      onClick: () => {
+                        void doSaveEpisode();
+                      },
+                      disabled: locked || saveBusy || !draft.dirty,
+                      title: !draft.dirty ? "\u6CA1\u6709\u672A\u4FDD\u5B58\u7684\u6539\u52A8" : void 0,
+                      children: saveBusy ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u672C\u96C6"
+                    }
+                  ),
+                  running ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                      import_dsh_client_ui_primitives7.Button,
+                      {
+                        variant: "outline",
+                        title: "\u505C\u5728\u5F53\u524D\u5206\u955C\u8FB9\u754C\uFF0C\u5DF2\u5B8C\u6210\u7684\u4FDD\u7559\uFF0C\u53EF\u7EE7\u7EED",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPauseOutline16, { size: 16 }),
+                        onClick: () => {
+                          void doStop("pause");
+                        },
+                        children: "\u6682\u505C"
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                      import_dsh_client_ui_primitives7.Button,
+                      {
+                        variant: "outline",
+                        className: "cs-btn-danger",
+                        title: "\u4E2D\u65AD\u672C\u6B21\u751F\u6210\uFF0C\u4E0D\u518D\u7EE7\u7EED",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconStopFill16, { size: 16 }),
+                        onClick: () => {
+                          void doStop("cancel");
+                        },
+                        children: "\u53D6\u6D88"
+                      }
+                    )
+                  ] }) : paused ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.Button, { variant: "primary", icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPlayOutline16, { size: 16 }), onClick: () => {
+                    void doResume();
+                  }, children: "\u7EE7\u7EED\u751F\u6210" }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    import_dsh_client_ui_primitives7.Button,
+                    {
+                      variant: "primary",
+                      icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPlayOutline16, { size: 16 }),
+                      disabled: genBusy || draft.shots.length < MIN_SHOTS,
+                      title: draft.shots.length < MIN_SHOTS ? `\u81F3\u5C11 ${MIN_SHOTS} \u955C\u624D\u80FD\u751F\u6210` : void 0,
+                      onClick: () => {
+                        void doRun();
+                      },
+                      children: "\u751F\u6210\u672C\u96C6"
+                    }
+                  )
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-dock-meta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+                      seriesEpisodes.length,
+                      " \u96C6 \xB7 ",
+                      seriesDraft.cast.length,
+                      " \u4F4D\u89D2\u8272"
+                    ] }),
+                    batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
+                      "\u5199\u7B2C ",
+                      batch?.currentIdx ?? "?",
+                      " \u96C6 \xB7 ",
+                      batch?.done ?? 0,
+                      "/",
+                      batch?.total ?? 0
+                    ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(SaveState, { dirty: seriesDraft.dirty }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-dock-msg", title: log, children: log })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    import_dsh_client_ui_primitives7.Button,
+                    {
+                      variant: "outline",
+                      onClick: () => {
+                        void doSaveSeries();
+                      },
+                      disabled: locked || saveBusy || !seriesDraft.dirty,
+                      title: !seriesDraft.dirty ? "\u6CA1\u6709\u672A\u4FDD\u5B58\u7684\u6539\u52A8" : void 0,
+                      children: saveBusy ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u5267\u8BBE\u5B9A"
+                    }
+                  ),
+                  batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    import_dsh_client_ui_primitives7.Button,
+                    {
+                      variant: "outline",
+                      className: "cs-btn-danger",
+                      icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconStopFill16, { size: 16 }),
+                      onClick: () => {
+                        void stopBatchWrite();
+                      },
+                      title: "\u5F53\u524D\u8FD9\u4E00\u96C6\u5199\u5B8C\u5C31\u505C\uFF0C\u5DF2\u5199\u597D\u7684\u90FD\u4FDD\u7559",
+                      children: "\u505C\u6B62\u5199\u4F5C"
+                    }
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    import_dsh_client_ui_primitives7.Button,
+                    {
+                      variant: "primary",
+                      icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconSparkle16, { size: 16 }),
+                      disabled: locked || seriesDraft.cast.length === 0,
+                      title: seriesDraft.cast.length === 0 ? "\u5148\u7ACB\u9879\uFF0C\u5B9A\u4E0B\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u89D2\u8272\u73ED\u5E95" : void 0,
+                      onClick: () => setBatchOpen(true),
+                      children: "\u4E00\u952E\u5199\u5168\u90E8\u5267\u96C6"
+                    }
+                  )
+                ] }) }) })
+              ] }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                PreviewPane,
+                {
+                  story,
+                  run,
+                  api,
+                  notify,
+                  reload: async () => {
+                    if (episodeId !== null) await loadEpisode(episodeId, true);
+                  },
+                  onCollapse: () => setAsideOpen(false)
+                }
+              )
+            ]
+          }
+        ),
+        toastNode,
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          BatchWriteDialog,
+          {
+            open: batchOpen,
+            episodes: seriesEpisodes,
+            onClose: () => setBatchOpen(false),
+            onStart: (plan) => {
+              void startBatchWrite(plan);
+            }
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ConfirmDialog, { request: confirm, onClose: () => setConfirm(null) })
+      ] });
+    }
+    function SaveState({ dirty }) {
+      if (dirty) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-tag", "data-tone": "warn", children: "\u672A\u4FDD\u5B58" });
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "cs-dock-saved", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconCheckOutline14, { size: 13 }),
+        "\u5DF2\u4FDD\u5B58"
+      ] });
+    }
+    function StudioTopBar({ crumbs, asideOpen, onToggleAside, onOpenProject }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("header", { className: "cs-topbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "cs-brand", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(GlyphClapper, { size: 15 }) }),
+          "\u77ED\u5267\u5DE5\u573A"
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-sep" }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("nav", { className: "cs-crumbs", children: crumbs === null ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-crumb", children: "\u672A\u9009\u62E9\u9879\u76EE" }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+          onOpenProject === null ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-crumb cs-crumb-cur", children: crumbs.project }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "cs-crumb cs-crumb-link", onClick: onOpenProject, title: "\u56DE\u5230\u5267\u8BBE\u5B9A", children: crumbs.project }),
+          crumbs.episode !== null && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "/" }),
+          crumbs.episode !== null && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-crumb cs-crumb-cur", children: crumbs.episode })
+        ] }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-topbar-right", children: [
+          onToggleAside !== null && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.Tooltip, { label: asideOpen ? "\u6536\u8D77\u9884\u89C8\u680F" : "\u5C55\u5F00\u9884\u89C8\u680F", side: "bottom", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "cs-iconbtn",
+              onClick: onToggleAside,
+              "aria-label": asideOpen ? "\u6536\u8D77\u9884\u89C8\u680F" : "\u5C55\u5F00\u9884\u89C8\u680F",
+              "aria-pressed": asideOpen,
+              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPanelLeftOutline16, { size: 16 })
+            }
+          ) }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ModeSwitch, {})
+        ] })
+      ] });
+    }
+
+    // src/client/remoteClient.ts
+    var METHODS_WITHOUT_ARGS = /* @__PURE__ */ new Set(["envStatus", "projectList"]);
+    function makeStudioApi(ctx) {
+      const call = async (method, request) => {
+        const payload = METHODS_WITHOUT_ARGS.has(method) ? { args: {} } : { args: { request } };
+        const r = await ctx.connection.rpc.call("/api", `comicStudio/${method}`, payload);
+        if (!r.ok) throw new Error(String(r.error));
+        return r.value;
+      };
+      return {
+        envStatus: () => call("envStatus"),
+        // 项目 = 一部剧
+        projectList: () => call("projectList"),
+        projectCreate: (request) => call("projectCreate", request),
+        projectRename: (request) => call("projectRename", request),
+        projectDelete: (request) => call("projectDelete", request),
+        projectDuplicate: (request) => call("projectDuplicate", request),
+        projectGet: (request) => call("projectGet", request),
+        projectSave: (request) => call("projectSave", request),
+        projectBibleGenerate: (request) => call("projectBibleGenerate", request),
+        // 一键写全部剧集（后台顺序跑，前端轮询）
+        seriesScriptStart: (request) => call("seriesScriptStart", request),
+        seriesScriptStatus: (request) => call("seriesScriptStatus", request),
+        seriesScriptCancel: (request) => call("seriesScriptCancel", request),
+        // 剧集 = 第 N 集
+        episodeCreate: (request) => call("episodeCreate", request),
+        episodeDelete: (request) => call("episodeDelete", request),
+        episodeRename: (request) => call("episodeRename", request),
+        episodeScriptGenerate: (request) => call("episodeScriptGenerate", request),
+        episodeStoryboardGet: (request) => call("episodeStoryboardGet", request),
+        episodeStoryboardSave: (request) => call("episodeStoryboardSave", request),
+        // 生成运行
+        runStart: (request) => call("runStart", request),
+        runCancel: (request) => call("runCancel", request),
+        runPause: (request) => call("runPause", request),
+        runResume: (request) => call("runResume", request),
+        runStatus: (request) => call("runStatus", request),
+        shotRetry: (request) => call("shotRetry", request)
+      };
+    }
+
+    // src/client/switchDock.ts
+    var RELEASE_GRACE_MS = 160;
+    var count = 0;
+    var pending = null;
+    var listeners2 = /* @__PURE__ */ new Set();
+    function emit() {
+      for (const l of listeners2) l();
+    }
+    var switchDock = {
+      /** 排版内的切换按钮已挂载：悬浮兜底让位。 */
+      acquire() {
+        if (pending !== null) {
+          clearTimeout(pending);
+          pending = null;
+        }
+        count += 1;
+        if (count === 1) emit();
+      },
+      /** 排版内的切换按钮已卸载：延时后交还给悬浮兜底。 */
+      release() {
+        count = Math.max(0, count - 1);
+        if (count > 0) return;
+        if (pending !== null) clearTimeout(pending);
+        pending = setTimeout(() => {
+          pending = null;
+          emit();
+        }, RELEASE_GRACE_MS);
+      },
+      /** 悬浮兜底是否该出现（无人占位且没有正在等待的让位）。 */
+      isVacant: () => count === 0 && pending === null,
+      subscribe(l) {
+        listeners2.add(l);
+        return () => {
+          listeners2.delete(l);
+        };
+      }
+    };
+
+    // src/client/styles.ts
+    var TAG_ID = "dsh-comic-studio/studio.css";
+    var STUDIO_CSS = `
+    /* \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 \u6839\u5BB9\u5668\u4E0E\u5916\u58F3 \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+    .cs-root{
+      position:absolute; inset:0; z-index:10;
+      display:flex; flex-direction:column;
+      box-sizing:border-box;
+      background:var(--dsw-alias-bg-base);
+      color:var(--dsw-alias-label-primary);
+      font-family:var(--dsw-font-family);
+      font-size:14px; line-height:22px;
+      pointer-events:auto;
+      animation:cs-fade .18s var(--ds-ease-in-out);
+    }
+    .cs-root *{box-sizing:border-box}
+    /* \u8986\u76D6\u5C42\u91CC\u6CA1\u6709\u9875\u9762\u7EA7 reset\uFF0C\u6807\u9898/\u6BB5\u843D\u7684\u6D4F\u89C8\u5668\u9ED8\u8BA4\u5916\u8FB9\u8DDD\u4F1A\u628A\u7559\u767D\u6491\u6B6A\u3002 */
+    .cs-root h1,.cs-root h2,.cs-root h3,.cs-root p{margin:0;font-size:inherit;font-weight:inherit}
+    @keyframes cs-fade{from{opacity:0}}
+    @keyframes cs-rise{from{opacity:0;transform:translateY(4px)}}
+    @keyframes cs-spin{to{transform:rotate(360deg)}}
+    @keyframes cs-pulse{50%{opacity:.45}}
+    @keyframes cs-shimmer{from{background-position:100% 50%}to{background-position:0 50%}}
+    @media (prefers-reduced-motion:reduce){
+      .cs-root,.cs-root *{animation:none!important;transition:none!important}
+    }
+
+    /* \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 \u9876\u680F \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+    .cs-topbar{
+      flex:none; height:52px; display:flex; align-items:center; gap:12px;
+      padding:0 14px 0 18px;
+      border-bottom:1px solid var(--dsw-alias-border-l1);
+    }
+    .cs-brand{display:flex;align-items:center;gap:8px;flex:none;font-size:15px;font-weight:600;letter-spacing:.01em}
+    .cs-brand-mark{
+      width:26px;height:26px;border-radius:9px;display:grid;place-items:center;flex:none;
+      background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);
+    }
+    .cs-sep{flex:none;width:1px;height:18px;background:var(--dsw-alias-border-l2)}
+    .cs-crumbs{display:flex;align-items:center;gap:6px;min-width:0;flex:1;font-size:13px;color:var(--dsw-alias-label-tertiary)}
+    .cs-crumb{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cs-crumb-cur{color:var(--dsw-alias-label-primary);font-weight:500}
+    .cs-crumb-link{
+      border:none;background:transparent;font:inherit;font-size:13px;padding:2px 6px;margin-left:-6px;
+      border-radius:7px;color:var(--dsw-alias-label-tertiary);cursor:pointer;
+    }
+    .cs-crumb-link:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+    .cs-topbar-right{flex:none;display:flex;align-items:center;gap:8px}
+
+    /* \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 \u4E09\u680F\u4E3B\u4F53 \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+    /* grid-template-rows:100% \u662F\u5FC5\u987B\u7684\uFF1A\u4E0D\u5199\u6B7B\u884C\u9AD8\u65F6\u8FD9\u4E00\u884C\u6309 auto \u8BA1\u7B97\uFF0C
+       \u7B49\u4E8E"\u8DDF\u7740\u5185\u5BB9\u957F"\uFF0C\u4E2D\u680F\u5185\u90E8\u90A3\u6761 flex:1 \u7684\u6EDA\u52A8\u533A\u5C31\u6C38\u8FDC\u6491\u4E0D\u51FA\u6EDA\u52A8\u6761\uFF0C
+       \u5E95\u90E8\u52A8\u4F5C\u6761\u4F1A\u88AB\u9876\u5230\u89C6\u53E3\u4EE5\u5916\u3002AppFrame \u81EA\u5DF1\u4E5F\u662F\u8FD9\u4E48\u5199\u7684\u3002 */
+    .cs-body{
+      flex:1; min-height:0; display:grid;
+      grid-template-columns:var(--cs-rail,250px) minmax(0,1fr) var(--cs-aside,352px);
+      grid-template-rows:100%;
+      transition:grid-template-columns .26s var(--ds-ease-in-out);
+    }
+    .cs-body > *{min-height:0}
+    /* \u6536\u8D77\u65F6\u5217\u5BBD\u5F52\u96F6\uFF0Cborder-box \u4F1A\u628A 1px \u5DE6\u8FB9\u6846\u7559\u5728\u96F6\u5BBD\u5217\u91CC\u663E\u6210\u4E00\u6839\u7AD6\u7EBF\u3002 */
+    .cs-body[data-aside="closed"] .cs-aside{border-left-color:transparent}
+
+    /* \u2500\u2500 \u5DE6\u680F\uFF1A\u9879\u76EE \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+    .cs-rail{
+      min-width:0; display:flex; flex-direction:column; overflow:hidden;
+      border-right:1px solid var(--dsw-alias-border-l1);
+      background:var(--dsw-specific-sidebar-fill);
+    }
+    .cs-rail-head{flex:none;display:flex;align-items:center;gap:6px;padding:14px 10px 6px 16px}
+    .cs-rail-title{flex:1;font-size:12px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary)}
+    .cs-rail-list{flex:1;min-height:0;overflow-y:auto;padding:2px 8px 16px}
+    .cs-rail-empty{padding:28px 16px;text-align:center;font-size:12px;line-height:20px;color:var(--dsw-alias-label-caption)}
+
+    .cs-proj{margin-bottom:1px}
+    .cs-proj-row{
+      display:flex;align-items:center;gap:4px;height:34px;padding:0 4px 0 4px;
+      border-radius:10px;cursor:pointer;color:var(--dsw-alias-label-primary);
+      transition:background .12s var(--ds-ease-in-out);
+    }
+    .cs-proj-row:hover{background:var(--dsw-specific-sidebar-nav-item-hover)}
+    .cs-proj-row[data-active="true"]{background:var(--dsw-specific-sidebar-nav-item-active)}
+    /* \u8FD9\u90E8\u5267\u88AB\u9009\u4E2D\u3001\u4F46\u5F53\u524D\u770B\u7684\u662F\u5B83\u4E0B\u9762\u67D0\u4E00\u96C6\uFF1A\u5267\u540D\u884C\u53EA\u52A0\u4E00\u9053\u5DE6\u4FA7\u6807\u5C3A\uFF0C
+       \u4E0D\u62A2\u96C6\u884C\u7684\u9AD8\u4EAE\u2014\u2014\u4E24\u7EA7\u5BFC\u822A\u8981\u80FD\u4E00\u773C\u770B\u51FA"\u5728\u54EA\u4E00\u5C42"\u3002 */
+    .cs-proj-row[data-within="true"]{box-shadow:inset 2px 0 0 var(--dsw-alias-border-l4)}
+    .cs-twisty{
+      flex:none;width:18px;height:18px;display:grid;place-items:center;border:none;padding:0;
+      background:transparent;color:var(--dsw-alias-label-caption);cursor:pointer;border-radius:5px;
+      transition:transform .16s var(--ds-ease-in-out);
+    }
+    .cs-twisty[data-open="true"]{transform:rotate(90deg)}
+    .cs-proj-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500}
+    .cs-proj-count{
+      flex:none;font-size:11px;color:var(--dsw-alias-label-caption);
+      font-variant-numeric:tabular-nums;padding-right:2px;
+    }
+    .cs-row-more{
+      flex:none;width:24px;height:24px;display:grid;place-items:center;border:none;padding:0;
+      background:transparent;color:var(--dsw-alias-label-tertiary);border-radius:7px;cursor:pointer;
+      opacity:0;transition:opacity .12s,background .12s;
+    }
+    .cs-proj-row:hover .cs-row-more,.cs-row-more[data-open="true"]{opacity:1}
+    .cs-row-more:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+
+    .cs-eps{display:flex;flex-direction:column;gap:1px;padding:1px 0 4px}
+    .cs-ep{
+      display:flex;align-items:center;gap:7px;width:calc(100% - 20px);height:30px;margin-left:20px;
+      padding:0 6px 0 8px;border:none;background:transparent;text-align:left;font:inherit;
+      border-radius:8px;cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary);
+      transition:background .12s var(--ds-ease-in-out);
+    }
+    .cs-ep:focus-visible,.cs-shot-head:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+    .cs-ep:hover{background:var(--dsw-specific-sidebar-nav-item-hover)}
+    .cs-ep-row[data-active="true"] .cs-ep{background:var(--dsw-specific-sidebar-nav-item-active-accent);color:var(--dsw-alias-label-primary);font-weight:500}
+    .cs-ep-idx{flex:none;min-width:16px;text-align:right;font-size:11px;color:var(--dsw-alias-label-caption);font-variant-numeric:tabular-nums}
+    .cs-ep-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+    .cs-ep-empty{margin-left:20px;padding:4px 8px;font-size:12px;color:var(--dsw-alias-label-dimmed)}
+    /* \u5267\u96C6\u884C = \u5BFC\u822A\u6309\u94AE + hover \u624D\u51FA\u73B0\u7684 \u22EF \u83DC\u5355\u3002\u6309\u94AE\u4E0D\u80FD\u5957\u6309\u94AE\uFF0C\u6240\u4EE5\u5916\u9762\u5305\u4E00\u5C42\u3002 */
+    .cs-ep-row{display:flex;align-items:center;gap:2px;padding-right:4px}
+    .cs-ep-row .cs-ep{flex:1;width:auto;margin-right:0}
+    .cs-ep-row .cs-row-more{width:22px;height:22px;border-radius:6px}
+    .cs-ep-row:hover .cs-row-more,.cs-ep-row .cs-row-more[data-open="true"]{opacity:1}
+    .cs-rename-ep{margin-left:20px}
+    .cs-rename{
+      width:100%;height:26px;padding:0 6px;border-radius:7px;font:inherit;font-size:13px;
+      border:1px solid var(--dsw-alias-brand-primary);background:var(--dsw-specific-input-major);
+      color:var(--dsw-alias-label-primary);outline:none;
+    }
+
+    /* \u2500\u2500 \u4E2D\u680F\uFF1A\u7F16\u8F91\u533A \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+    .cs-main{min-width:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+    .cs-scroll{flex:1;min-height:0;overflow-y:auto;padding:20px 24px 28px}
+    .cs-canvas{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+
+    .cs-hero{
+      flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:14px;padding:32px 40px 64px;text-align:center;animation:cs-rise .22s var(--ds-ease-in-out);
+    }
+    .cs-hero-mark{
+      width:56px;height:56px;border-radius:18px;display:grid;place-items:center;
+      background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);
+    }
+    .cs-hero-title{font:var(--dsw-font-l-20);font-weight:600}
+    .cs-hero-sub{max-width:430px;font-size:13px;line-height:21px;color:var(--dsw-alias-label-tertiary)}
+    .cs-hero-form{width:min(560px,100%);margin-top:6px;display:flex;flex-direction:column;gap:10px}
+
+    /* \u4E00\u53E5\u8BDD\u6897\u6982\u8F93\u5165\u6761\uFF1A\u5BF9\u9F50 shell \u7684 composer \u8BED\u6C47 */
+    .cs-composer{
+      display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;
+      border:1px solid var(--dsw-alias-border-l2);border-radius:23px;
+      background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-shadow-lv2);
+      transition:border-color .16s var(--ds-ease-in-out),box-shadow .16s var(--ds-ease-in-out);
+    }
+    .cs-composer:focus-within{border-color:var(--dsw-alias-border-l4);box-shadow:var(--dsw-shadow-lv3)}
+    .cs-composer input{
+      flex:1;min-width:0;height:34px;border:none;outline:none;background:transparent;
+      font:inherit;font-size:14px;color:var(--dsw-alias-label-primary);
+    }
+    .cs-composer input::placeholder{color:var(--dsw-alias-label-dimmed)}
+    .cs-composer-hint{padding:0 14px;font-size:12px;color:var(--dsw-alias-label-caption);text-align:center}
+
+    /* \u5361\u7247 */
+    .cs-card{
+      border:1px solid var(--dsw-alias-border-l2);border-radius:14px;
+      background:var(--dsw-alias-bg-layer-1);padding:14px 16px 16px;
+    }
+    .cs-card-head{display:flex;align-items:center;gap:8px;min-height:24px;margin-bottom:12px}
+    .cs-card-title{font-size:13px;font-weight:600;letter-spacing:.01em}
+    .cs-card-note{font-size:12px;color:var(--dsw-alias-label-caption)}
+    .cs-card-actions{margin-left:auto;display:flex;align-items:center;gap:6px}
+
+    .cs-grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+    .cs-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+    .cs-field-wide{grid-column:1/-1}
+    .cs-label{font-size:12px;color:var(--dsw-alias-label-tertiary)}
+    .cs-in{
+      width:100%;height:34px;padding:0 10px;font:inherit;font-size:13px;
+      border:1px solid var(--dsw-alias-border-l2);border-radius:9px;
+      background:var(--dsw-specific-input-major);color:var(--dsw-alias-label-primary);
+      outline:none;transition:border-color .14s,box-shadow .14s;
+    }
+    .cs-in::placeholder{color:var(--dsw-alias-label-dimmed)}
+    .cs-in:hover:not(:disabled):not(:focus){border-color:var(--dsw-alias-border-l3)}
+    .cs-in:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px var(--dsw-alias-interactive-bg-hover)}
+    .cs-in:disabled{opacity:.55;cursor:not-allowed}
+    textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;resize:vertical}
+    .cs-in-num{width:64px;text-align:center;font-variant-numeric:tabular-nums}
+    .cs-in-color{
+      width:34px;height:28px;padding:2px;border:1px solid var(--dsw-alias-border-l2);
+      border-radius:8px;background:var(--dsw-specific-input-major);cursor:pointer;
+    }
+    .cs-in-color::-webkit-color-swatch-wrapper{padding:0}
+    .cs-in-color::-webkit-color-swatch{border:none;border-radius:6px}
+
+    /* \u89D2\u8272\u884C */
+    .cs-char{display:flex;align-items:center;gap:8px;padding:4px 0}
+    .cs-char-face{
+      flex:none;width:34px;height:34px;border-radius:10px;overflow:hidden;
+      background:var(--dsw-alias-bg-module-platform);display:grid;place-items:center;
+      color:var(--dsw-alias-label-caption);font-size:11px;
+    }
+    .cs-char-face img{width:100%;height:100%;object-fit:cover;display:block}
+    .cs-char-name{width:120px;flex:none}
+    .cs-char-look{flex:1;min-width:0}
+
+    /* \u5267\u96C6\u9875\u91CC\u300C\u7EE7\u627F\u81EA\u5267\u8BBE\u5B9A\u300D\u7684\u53EA\u8BFB\u533A\uFF1A\u89C6\u89C9\u4E0A\u8981\u660E\u663E\u6BD4\u53EF\u7F16\u8F91\u5B57\u6BB5\u8F7B\u3002 */
+    .cs-inherit{
+      display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+      margin-top:12px;padding:10px 12px;border-radius:11px;
+      background:var(--dsw-alias-bg-module-platform);
+    }
+    .cs-inherit-row{display:flex;align-items:baseline;gap:10px;width:100%;min-width:0}
+    .cs-inherit-row .cs-label{flex:none;width:60px}
+    .cs-inherit-text{flex:1;min-width:0;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary);word-break:break-word}
+
+    /* \u5267\u8BBE\u5B9A\u9875\u7684\u5206\u96C6\u5217\u8868 */
+    .cs-eplist{display:flex;flex-direction:column;gap:6px}
+    .cs-eprow{display:flex;align-items:center;gap:4px}
+    .cs-eprow-main{
+      flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 12px;
+      border:1px solid var(--dsw-alias-border-l2);border-radius:11px;
+      background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);
+      font:inherit;text-align:left;cursor:pointer;
+      transition:border-color .14s var(--ds-ease-in-out),background .14s var(--ds-ease-in-out);
+    }
+    .cs-eprow-main:hover{border-color:var(--dsw-alias-border-l4);background:var(--dsw-alias-interactive-bg-hover)}
+    .cs-eprow-idx{
+      flex:none;padding:3px 8px;border-radius:7px;font-size:11px;font-weight:600;
+      font-variant-numeric:tabular-nums;white-space:nowrap;
+      background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);
+    }
+    .cs-eprow-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .cs-eprow-title{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cs-eprow-log{font-size:12px;color:var(--dsw-alias-label-caption);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cs-eprow-meta{flex:none}
+    /* \u6279\u91CF\u5199\u4F5C\u7684\u6A2A\u5E45\uFF1A\u5361\u7247\u9876\u90E8\u4E00\u6761\uFF0C\u8BF4\u6E05"\u6B63\u5728\u5199\u7B2C\u51E0\u96C6\u3001\u8FD8\u8981\u591A\u4E45\u3001\u53BB\u54EA\u505C"\u3002 */
+    .cs-batchbar{
+      display:flex;align-items:center;gap:7px;margin-bottom:10px;padding:8px 10px;
+      border-radius:9px;font-size:12px;line-height:18px;
+      background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-state-business-primary);
+    }
+    .cs-batchbar[data-tone="err"]{
+      background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);
+    }
+
+    /* \u4E00\u952E\u5199\u5168\u90E8\u5267\u96C6\u7684\u9009\u9879\u5F39\u7A97 */
+    .cs-batch{display:flex;flex-direction:column;gap:14px}
+    .cs-batch-row{display:flex;align-items:center;gap:8px}
+    .cs-batch-label{font-size:13px;color:var(--dsw-alias-label-secondary)}
+    .cs-batch-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:20px;cursor:pointer}
+    .cs-batch-check input{flex:none;width:15px;height:15px;margin:3px 0 0;accent-color:var(--dsw-alias-button-primary-fill);cursor:pointer}
+    .cs-batch-summary{
+      padding:9px 11px;border-radius:9px;font-size:12px;line-height:19px;
+      background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);
+    }
+    .cs-batch-summary[data-empty="true"]{color:var(--dsw-alias-state-warn-label);background:var(--dsw-alias-state-warn-tertiary)}
+
+    /* \u72B6\u6001\u5FBD\u6807 */
+    /* max-width \u662F\u5FC5\u987B\u7684\uFF1A\u5931\u8D25\u6001\u7684 error \u6587\u672C\u53EF\u80FD\u6709\u4E00\u6574\u6BB5\uFF08\u65B9\u821F\u98CE\u63A7\u90A3\u79CD\uFF09\uFF0C
+       \u4E0D\u5C01\u9876\u7684\u8BDD\u8FD9\u4E00\u679A\u5FBD\u6807\u4F1A\u628A\u6574\u884C\u7684\u6807\u9898\u3001\u65F6\u957F\u3001\u6298\u53E0\u7BAD\u5934\u5168\u6324\u51FA\u53EF\u89C6\u533A\u3002 */
+    .cs-tag{
+      display:inline-flex;align-items:center;gap:4px;flex:none;height:20px;padding:0 7px;
+      border-radius:6px;font-size:11px;font-weight:500;line-height:1;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;
+      background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-tertiary);
+    }
+    .cs-tag[data-tone="ok"]{background:var(--dsw-alias-state-success-tertiary);color:var(--dsw-alias-state-success-primary)}
+    .cs-tag[data-tone="run"]{background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-state-business-primary)}
+    .cs-tag[data-tone="warn"]{background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label)}
+    .cs-tag[data-tone="err"]{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
+
+    /* \u5206\u955C\u5361 */
+    .cs-shots{display:flex;flex-direction:column;gap:8px}
+    .cs-shot{
+      border:1px solid var(--dsw-alias-border-l2);border-radius:13px;
+      background:var(--dsw-alias-bg-layer-1);overflow:hidden;
+      transition:border-color .14s var(--ds-ease-in-out),box-shadow .14s var(--ds-ease-in-out);
+    }
+    .cs-shot:hover{border-color:var(--dsw-alias-border-l3)}
+    .cs-shot[data-open="true"]{border-color:var(--dsw-alias-border-l3);box-shadow:var(--dsw-shadow-lv1)}
+    .cs-shot-head{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 10px;cursor:pointer;user-select:none}
+    .cs-shot-head:hover{background:var(--dsw-alias-interactive-bg-hover)}
+    .cs-shot-no{
+      flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+      background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);
+      font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;
+    }
+    .cs-shot-thumb{
+      flex:none;width:18px;height:32px;border-radius:4px;object-fit:cover;display:block;
+      background:var(--dsw-alias-bg-module-platform);
+    }
+    .cs-shot-line{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--dsw-alias-label-secondary)}
+    .cs-shot-line[data-empty="true"]{color:var(--dsw-alias-label-dimmed)}
+    .cs-shot-dur{flex:none;font-size:11px;color:var(--dsw-alias-label-caption);font-variant-numeric:tabular-nums}
+    .cs-shot-body{padding:2px 12px 12px;display:flex;flex-direction:column;gap:10px;animation:cs-rise .16s var(--ds-ease-in-out)}
+    .cs-shot-err{
+      padding:8px 10px;border-radius:9px;font-size:12px;line-height:19px;
+      border:1px solid var(--dsw-alias-state-error-secondary);
+      background:var(--dsw-alias-interactive-bg-hover-danger);
+      color:var(--dsw-alias-state-error-primary);word-break:break-word;
+    }
+    .cs-shot-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:2px}
+    .cs-shot-foot-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+    .cs-inline{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-tertiary)}
+
+    /* \u89D2\u8272 chip */
+    .cs-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    .cs-chip{
+      height:24px;padding:0 9px;border-radius:12px;font:inherit;font-size:12px;cursor:pointer;
+      border:1px solid var(--dsw-alias-border-l2);background:transparent;
+      color:var(--dsw-alias-label-tertiary);transition:all .13s var(--ds-ease-in-out);
+    }
+    .cs-chip:hover{border-color:var(--dsw-alias-border-l4);color:var(--dsw-alias-label-primary)}
+    .cs-chip[data-on="true"]{
+      background:var(--dsw-alias-button-ghost-active-fill);
+      border-color:var(--dsw-alias-button-ghost-active-border);
+      color:var(--dsw-alias-label-primary);font-weight:500;
+    }
+    .cs-chip:disabled{cursor:not-allowed;opacity:.5}
+    /* \u53EA\u8BFB chip\uFF08\u5267\u96C6\u9875\u91CC\u5C55\u793A\u7EE7\u627F\u6765\u7684\u73ED\u5E95\uFF09\uFF1A\u4E0D\u54CD\u5E94\u6307\u9488\uFF0C\u5E26\u4E00\u5F20\u5C0F\u5B9A\u5986\u5934\u50CF\u3002 */
+    .cs-chip[data-static="true"]{
+      display:inline-flex;align-items:center;gap:5px;padding-left:4px;cursor:default;
+      background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);
+    }
+    .cs-chip-face{width:16px;height:16px;border-radius:50%;object-fit:cover;display:block}
+
+    /* \u5E95\u90E8\u52A8\u4F5C\u6761 */
+    .cs-dock{
+      flex:none;display:flex;align-items:center;gap:10px;
+      padding:10px 24px;border-top:1px solid var(--dsw-alias-border-l1);
+      background:var(--dsw-alias-bg-base);
+    }
+    .cs-dock-inner{max-width:880px;width:100%;margin:0 auto;display:flex;align-items:center;gap:10px}
+    .cs-dock-meta{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-tertiary)}
+    .cs-dock-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cs-dock-saved{
+      display:inline-flex;align-items:center;gap:3px;flex:none;
+      font-size:12px;color:var(--dsw-alias-label-caption);
+    }
+
+    /* \u2500\u2500 \u53F3\u680F\uFF1A\u9884\u89C8\u4E0E\u8FDB\u5EA6 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+    .cs-aside{
+      min-width:0;display:flex;flex-direction:column;overflow:hidden;
+      border-left:1px solid var(--dsw-alias-border-l1);
+      background:var(--dsw-specific-sidebar-fill);
+    }
+    .cs-aside-head{
+      flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 16px;
+      border-bottom:1px solid var(--dsw-alias-border-l1);
+    }
+    .cs-aside-title{flex:1;font-size:12px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary)}
+    .cs-aside-scroll{flex:1;min-height:0;overflow-y:auto;padding:14px}
+    .cs-aside-sec{margin-bottom:16px}
+    .cs-aside-sec:last-child{margin-bottom:0}
+    .cs-aside-sec-title{
+      display:flex;align-items:center;gap:6px;margin-bottom:8px;
+      font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--dsw-alias-label-caption);
+    }
+
+    /* \u9636\u6BB5\u8FDB\u5EA6\u6761 */
+    .cs-stages{display:flex;align-items:flex-start;margin:2px 0 4px}
+    .cs-stage{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+    .cs-stage::before,.cs-stage::after{
+      content:"";position:absolute;top:4px;height:2px;background:var(--dsw-alias-border-l2);
+    }
+    .cs-stage::before{left:0;right:50%}
+    .cs-stage::after{left:50%;right:0}
+    .cs-stage:first-child::before,.cs-stage:last-child::after{display:none}
+    .cs-stage[data-state="done"]::before,.cs-stage[data-state="done"]::after,
+    .cs-stage[data-state="active"]::before{background:var(--dsw-alias-state-success-primary)}
+    .cs-stage-dot{
+      position:relative;z-index:1;width:10px;height:10px;border-radius:50%;
+      background:var(--dsw-alias-border-l4);
+      box-shadow:0 0 0 3px var(--dsw-specific-sidebar-fill);
+    }
+    .cs-stage[data-state="done"] .cs-stage-dot{background:var(--dsw-alias-state-success-primary)}
+    .cs-stage[data-state="active"] .cs-stage-dot{background:var(--dsw-alias-state-business-primary);animation:cs-pulse 1.3s ease-in-out infinite}
+    .cs-stage[data-state="error"] .cs-stage-dot{background:var(--dsw-alias-state-error-primary)}
+    .cs-stage-label{font-size:10px;line-height:14px;color:var(--dsw-alias-label-caption);white-space:nowrap}
+    .cs-stage[data-state="active"] .cs-stage-label{color:var(--dsw-alias-state-business-primary);font-weight:600}
+    .cs-stage[data-state="done"] .cs-stage-label{color:var(--dsw-alias-label-tertiary)}
+    .cs-stage[data-state="error"] .cs-stage-label{color:var(--dsw-alias-state-error-primary);font-weight:600}
+
+    .cs-runcard{
+      border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:12px;
+      background:var(--dsw-alias-bg-layer-1);
+    }
+    .cs-runcard-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+    .cs-runcard-msg{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-word}
+
+    /* \u5206\u955C\u7F29\u7565\u7F51\u683C */
+    .cs-cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .cs-cell{
+      position:relative;aspect-ratio:9/16;border-radius:9px;overflow:hidden;
+      border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform);
+    }
+    .cs-cell img{width:100%;height:100%;object-fit:cover;display:block;animation:cs-fade .3s var(--ds-ease-in-out)}
+    .cs-cell[data-tone="err"]{border-color:var(--dsw-alias-state-error-primary)}
+    .cs-cell-skel{position:absolute;inset:0;background:linear-gradient(90deg,var(--dsw-alias-bg-skeleton) 25%,transparent 37%,var(--dsw-alias-bg-skeleton) 63%);background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite}
+    .cs-cell-idx{
+      position:absolute;top:5px;left:5px;height:16px;padding:0 5px;border-radius:5px;
+      display:inline-flex;align-items:center;font-size:10px;font-weight:600;
+      font-variant-numeric:tabular-nums;color:#fff;background:rgba(0,0,0,.5);
+      -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+    }
+    .cs-cell-foot{
+      position:absolute;left:0;right:0;bottom:0;padding:3px 5px;font-size:9px;line-height:12px;
+      color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.62));
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    }
+    .cs-cell-retry{
+      position:absolute;left:0;right:0;bottom:0;height:22px;border:none;
+      display:inline-flex;align-items:center;justify-content:center;
+      font:inherit;font-size:10px;font-weight:600;cursor:pointer;
+      background:var(--dsw-alias-state-error-primary);color:var(--dsw-static-neutral-00);
+    }
+    .cs-cell-retry:disabled{opacity:.6;cursor:progress}
+    .cs-cell-empty{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;color:var(--dsw-alias-label-caption)}
+
+    /* \u4EA4\u4ED8\u7269 */
+    .cs-deliver{display:flex;flex-direction:column;gap:6px}
+    .cs-deliver-row{
+      display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:10px;
+      border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;
+    }
+    .cs-deliver-body{min-width:0;flex:1}
+    .cs-deliver-k{font-weight:600;margin-bottom:2px}
+    .cs-deliver-v{color:var(--dsw-alias-label-tertiary);word-break:break-all;font-family:var(--ds-font-family-code);font-size:11px}
+    .cs-link{color:var(--dsw-alias-state-business-primary);text-decoration:none}
+    .cs-link:hover{text-decoration:underline}
+
+    /* \u5207\u6362\u5267\u96C6\u65F6\u7684\u9AA8\u67B6\u5C4F\uFF1A\u4E09\u5757\u4E0E\u5361\u7247\u540C\u9AD8\u7684\u7070\u6761\uFF0C\u907F\u514D\u95EA\u4E00\u5C4F"\u8FD8\u6CA1\u6709\u5206\u955C"\u3002 */
+    .cs-skeleton{display:flex;flex-direction:column;gap:14px}
+    .cs-skeleton i{
+      display:block;border-radius:14px;
+      background:linear-gradient(90deg,var(--dsw-alias-bg-skeleton) 25%,transparent 37%,var(--dsw-alias-bg-skeleton) 63%);
+      background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite;
+    }
+    .cs-skeleton i:nth-child(1){height:150px}
+    .cs-skeleton i:nth-child(2){height:210px}
+    .cs-skeleton i:nth-child(3){height:260px}
+
+    .cs-empty{
+      display:flex;flex-direction:column;align-items:center;gap:8px;
+      padding:36px 16px;text-align:center;font-size:12px;line-height:19px;color:var(--dsw-alias-label-caption);
+    }
+
+    /* \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 \u6A21\u5F0F\u5207\u6362\uFF08\u5BF9\u8BDD \u27F7 \u77ED\u5267\u5DE5\u573A\uFF09\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+    .cs-seg{
+      display:inline-flex;align-items:center;gap:2px;flex:none;padding:2px;
+      border:1px solid transparent;border-radius:16px;
+      background:var(--dsw-alias-bg-module-platform);
+    }
+    .cs-seg-btn{
+      display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 11px;
+      border:none;border-radius:14px;background:transparent;font:inherit;font-size:13px;font-weight:500;
+      color:var(--dsw-alias-label-tertiary);cursor:pointer;white-space:nowrap;
+      transition:color .15s var(--ds-ease-in-out),background .15s var(--ds-ease-in-out),box-shadow .15s var(--ds-ease-in-out);
+    }
+    .cs-seg-btn:hover{color:var(--dsw-alias-label-primary)}
+    .cs-seg-btn[data-on="true"]{
+      background:var(--dsw-alias-button-floating-fill);
+      color:var(--dsw-alias-label-primary);
+      box-shadow:var(--dsw-shadow-lv1);
+      cursor:default;
+    }
+    .cs-seg-float{
+      position:absolute;top:11px;right:16px;
+      border-color:var(--dsw-alias-border-l2);
+      box-shadow:var(--dsw-shadow-lv2);
+      animation:cs-fade .2s var(--ds-ease-in-out);
+    }
+
+    /* \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 \u901A\u7528\u5C0F\u4EF6 \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+    .cs-iconbtn{
+      display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;
+      border:none;border-radius:8px;background:transparent;cursor:pointer;
+      color:var(--dsw-alias-label-tertiary);transition:background .13s,color .13s;
+    }
+    .cs-iconbtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+    .cs-iconbtn:disabled{opacity:.4;cursor:not-allowed}
+    .cs-btn-danger{color:var(--dsw-alias-state-error-primary)}
+    .cs-btn-danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
+    /* \u786E\u8BA4\u5F39\u7A97\u91CC\u7684\u7834\u574F\u6027\u4E3B\u6309\u94AE\u3002primitives \u7684 Button \u6CA1\u6709 danger \u53D8\u4F53\uFF0C\u8FD9\u91CC
+       \u8986\u76D6 primary \u7684\u586B\u5145\u8272\uFF1B\u672C\u8868\u5728 <head> \u91CC\u6392\u5728 shell \u6837\u5F0F\u4E4B\u540E\uFF0C\u540C\u7279\u5F02\u5EA6\u540E\u6765\u5C45\u4E0A\u3002 */
+    .cs-btn-confirm-danger{background:var(--dsw-alias-state-error-primary);color:var(--dsw-static-neutral-00)}
+    .cs-btn-confirm-danger:hover:not(:disabled){background:var(--dsw-alias-state-error-secondary)}
+    .cs-spin{display:inline-block;animation:cs-spin 1s linear infinite}
+    .cs-grow{flex:1}
+    /* \u5371\u9669\u533A\uFF1A\u4E0D\u53EF\u9006\u64CD\u4F5C\u5355\u72EC\u4E00\u5F20\u5361\uFF0C\u8BF4\u6E05\u540E\u679C\u518D\u7ED9\u6309\u94AE\u3002 */
+    .cs-danger{display:flex;align-items:center;gap:16px}
+    .cs-danger-body{flex:1;min-width:0}
+    .cs-danger-title{font-size:13px;font-weight:600;margin-bottom:2px;color:var(--dsw-alias-state-error-primary)}
+
+    .cs-alert{
+      display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:12px;
+      border:1px solid var(--dsw-alias-state-warn-secondary);background:var(--dsw-alias-state-warn-tertiary);
+      color:var(--dsw-alias-state-warn-label);font-size:13px;line-height:20px;
+    }
+    .cs-code{font-family:var(--ds-font-family-code);font-size:12px;word-break:break-all}
+    `;
+    function installStyles() {
+      if (typeof document === "undefined") return () => {
+      };
+      const selector = `style[data-plugin-css=${JSON.stringify(TAG_ID)}]`;
+      const existing = document.querySelector(selector);
+      if (existing !== null) existing.remove();
+      const tag = document.createElement("style");
+      tag.dataset.plugin = "dsh-comic-studio";
+      tag.dataset.pluginCss = TAG_ID;
+      tag.textContent = STUDIO_CSS;
+      document.head.appendChild(tag);
+      return () => {
+        tag.remove();
+      };
+    }
+
+    // src/client/index.tsx
+    var import_jsx_runtime10 = require("react/jsx-runtime");
+    var name = "dsh-comic-studio";
+    var inject = ["slots", "connection"];
+    function apply(ctx) {
+      console.log("[comic-studio client] loaded");
+      ctx.effect(() => installStyles());
+      ctx.slots.inject("conversation.session.header.utilities", () => ctx.slots.register({
+        name: "conversation.session.header.utilities",
+        id: "comic-studio-mode",
+        order: 100
+      }, function HeaderModeSwitch() {
+        React10.useEffect(() => {
+          switchDock.acquire();
+          return () => switchDock.release();
+        }, []);
+        return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ModeSwitch, {});
+      }));
+      ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+        name: "shell.overlay",
+        id: "comic-studio-switch",
+        order: 10
+      }, function FloatingModeSwitch() {
+        const open2 = useStudioOpen();
+        const vacant = React10.useSyncExternalStore(switchDock.subscribe, switchDock.isVacant, () => true);
+        if (open2 || !vacant) return null;
+        return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ModeSwitch, { floating: true });
+      }));
+      ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+        name: "shell.overlay",
+        id: "comic-studio",
+        order: 20
+      }, function StudioOverlay() {
+        const open2 = useStudioOpen();
+        const api = React10.useMemo(() => makeStudioApi(ctx), []);
+        if (!open2) return null;
+        return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(StudioView, { api });
+      }));
+    }
+return module.exports;
+  },
+});
+//# sourceMappingURL=client.js.map

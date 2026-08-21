@@ -1,0 +1,797 @@
+/**
+ * 短剧工场的整页工作台。
+ *
+ * 三栏：项目导航 / 编辑区 / 预览进度。编辑区有两级——
+ *   选中项目（未选集）→ 剧设定页 SeriesView：剧名、全剧主线、统一风格词、
+ *                        角色班底、分集列表。一部剧只定义一次。
+ *   选中某一集       → 剧集页 ScriptEditor：本集标题、本集梗概、本集分镜。
+ *
+ * 数据与动作全部集中在这一层，子组件只负责排版和事件回调——这样底部动作条
+ * 能同时读到草稿（是否有未保存改动、共几镜）和运行状态（生成中 / 已暂停），
+ * 不必在兄弟组件之间来回镜像状态。
+ */
+import * as React from 'react'
+import {
+  Button,
+  Tooltip,
+  IconPlayOutline16,
+  IconPauseOutline16,
+  IconStopFill16,
+  IconLoadingOutline16,
+  IconSparkle16,
+  IconCheckOutline14,
+  IconPanelLeftOutline16,
+  IconWarningOutline16,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import { ProjectRail } from './ProjectRail.js'
+import { ScriptEditor } from './ScriptEditor.js'
+import { SeriesView, type EpisodeSummary } from './SeriesView.js'
+import { PreviewPane } from './PreviewPane.js'
+import { ModeSwitch } from './ModeSwitch.js'
+import { GlyphClapper } from './icons.js'
+import { BatchWriteDialog, type BatchWritePlan } from './BatchWriteDialog.js'
+import { ConfirmDialog, useToast, type ConfirmRequest } from './ui.js'
+import { MIN_SHOTS, useScriptDraft } from './scriptDraft.js'
+import { useSeriesDraft } from './seriesDraft.js'
+
+/** 批量写作的进度快照（服务端 series-write.ts 的镜像）。 */
+export interface SeriesWriteState {
+  projectId: string
+  status: 'running' | 'completed' | 'failed' | 'cancelled'
+  total: number
+  done: number
+  currentIdx: number | null
+  error: string | null
+  results: { idx: number; title: string; ok: boolean; error: string | null }[]
+  startedAt: number
+  finishedAt: number | null
+}
+
+export interface StudioApi {
+  envStatus(): Promise<{ arkKey: boolean; ffmpeg: boolean }>
+  projectList(): Promise<{ id: string; title: string; status: string; episodeCount: number; updatedAt: number; episodes: { id: string; idx: number; title: string; status: string }[] }[]>
+  projectCreate(request: { title: string }): Promise<{ id: string; episodeId: string }>
+  projectRename(request: { id: string; title: string }): Promise<null>
+  projectDelete(request: { id: string }): Promise<null>
+  projectDuplicate(request: { id: string }): Promise<{ id: string }>
+  projectGet(request: { id: string }): Promise<{ project: any; characters: any[]; episodes: EpisodeSummary[] }>
+  projectSave(request: { id: string; title: string; synopsis: string; stylePrefix: string; characters: { name: string; appearance: string }[] }): Promise<null>
+  projectBibleGenerate(request: { projectId: string; oneSentence: string }): Promise<{ ok: true; bible: any } | { ok: false; error: string }>
+  seriesScriptStart(request: { projectId: string; targetCount: number; overwrite: boolean }): Promise<SeriesWriteState>
+  seriesScriptStatus(request: { projectId: string }): Promise<SeriesWriteState | null>
+  seriesScriptCancel(request: { projectId: string }): Promise<{ ok: boolean; note: string }>
+  episodeCreate(request: { projectId: string; title?: string }): Promise<{ id: string }>
+  episodeDelete(request: { id: string }): Promise<null>
+  episodeRename(request: { id: string; title: string }): Promise<null>
+  episodeScriptGenerate(request: { episodeId: string; hint: string }): Promise<{ ok: true; script: any; bibleCreated?: boolean } | { ok: false; error: string }>
+  episodeStoryboardGet(request: { episodeId: string }): Promise<{ project: any; episode: any; script: any; shots: any[]; characters: any[]; latestRun: any | null }>
+  episodeStoryboardSave(request: { episodeId: string; episode: { title: string; logline: string }; shots: any[] }): Promise<null>
+  runCancel(request: { runId: string }): Promise<{ ok: boolean; note: string }>
+  runPause(request: { runId: string }): Promise<{ ok: boolean; note: string }>
+  runResume(request: { episodeId: string }): Promise<{ runId: string }>
+  runStart(request: { episodeId: string }): Promise<{ runId: string }>
+  runStatus(request: { runId: string }): Promise<{ run: any; shots: any[]; deliverables: any[] }>
+  shotRetry(request: { shotId: string }): Promise<null>
+}
+
+const ASIDE_WIDTH = '352px'
+
+export function StudioView({ api }: { api: StudioApi }) {
+  const [projects, setProjects] = React.useState<any[]>([])
+  const [projectId, setProjectId] = React.useState<string | null>(null)
+  const [episodeId, setEpisodeId] = React.useState<string | null>(null)
+  const [sentence, setSentence] = React.useState('')
+  const [genBusy, setGenBusy] = React.useState(false)
+  const [saveBusy, setSaveBusy] = React.useState(false)
+  const [series, setSeries] = React.useState<any>(null)
+  const [story, setStory] = React.useState<any>(null)
+  const [run, setRun] = React.useState<any>(null)
+  const [log, setLog] = React.useState('')
+  const [asideOpen, setAsideOpen] = React.useState(true)
+  const [confirm, setConfirm] = React.useState<ConfirmRequest | null>(null)
+  const [batchOpen, setBatchOpen] = React.useState(false)
+  const [batch, setBatch] = React.useState<SeriesWriteState | null>(null)
+  const { notify, node: toastNode } = useToast()
+
+  const seriesDraft = useSeriesDraft(series)
+  const draft = useScriptDraft(story)
+
+  const refreshProjects = React.useCallback(async () => {
+    try { setProjects(await api.projectList()) }
+    catch (e) { notify('项目列表加载失败：' + String(e), true) }
+  }, [api, notify])
+  React.useEffect(() => { void refreshProjects() }, [refreshProjects])
+
+  const [env, setEnv] = React.useState<{ arkKey: boolean; ffmpeg: boolean } | null>(null)
+  React.useEffect(() => {
+    void api.envStatus().then(setEnv).catch(() => setEnv({ arkKey: true, ffmpeg: true }))
+  }, [api])
+
+  // ── 加载 ──────────────────────────────────────────────
+  const seriesSeq = React.useRef(0)
+  const loadSeries = React.useCallback(async (pid: string) => {
+    const seq = ++seriesSeq.current
+    try {
+      const data = await api.projectGet({ id: pid })
+      if (seq !== seriesSeq.current) return
+      setSeries(data)
+    } catch (e) { notify('剧设定加载失败：' + String(e), true) }
+  }, [api, notify])
+
+  // 切到某部剧时先问一次批量写作状态：上次可能还在后台跑（服务端任务不随
+  // 页面走），不问的话界面会以为什么都没发生，还允许再点一次。
+  React.useEffect(() => {
+    if (projectId === null) { setBatch(null); return }
+    let alive = true
+    void api.seriesScriptStatus({ projectId })
+      .then((st) => { if (alive) setBatch(st) })
+      .catch(() => { if (alive) setBatch(null) })
+    return () => { alive = false }
+  }, [api, projectId])
+
+  // 批量写作进行中：每 2.5s 轮询，并在"又写完一集"时刷新剧设定页，
+  // 让剧集列表里的标题和梗概一集一集地长出来。
+  const batchRunning = batch !== null && batch.status === 'running'
+  React.useEffect(() => {
+    if (!batchRunning || projectId === null) return
+    let lastDone = batch?.done ?? 0
+    const t = setInterval(async () => {
+      try {
+        const st = await api.seriesScriptStatus({ projectId })
+        if (st === null) { setBatch(null); return }
+        if (st.status !== 'running') {
+          clearInterval(t)
+          // 顺序很重要：先把剧集列表刷成最新，最后才翻掉"运行中"。
+          // 反过来的话，进度条会比数据早一拍消失，刚写好的那一集有一瞬
+          // 仍显示「还没写这一集」——看上去像最后一集没写成。
+          await loadSeries(projectId)
+          await refreshProjects()
+          setBatch(st)
+          const msg = st.status === 'completed' ? `全部写完了，共 ${st.done} 集`
+            : st.status === 'cancelled' ? `已停止，已写好 ${st.done} 集`
+            : (st.error ?? '批量写作失败')
+          setLog(msg)
+          notify(msg, st.status === 'failed')
+          return
+        }
+        setBatch(st)
+        if (st.done !== lastDone) { lastDone = st.done; void loadSeries(projectId); void refreshProjects() }
+      } catch { /* 瞬时错误忽略，下一拍再问 */ }
+    }, 2500)
+    return () => clearInterval(t)
+  }, [batchRunning, projectId, api, loadSeries, refreshProjects, notify])
+
+  const loadSeq = React.useRef(0)
+  const loadEpisode = React.useCallback(async (epId: string, keepRun = false) => {
+    const seq = ++loadSeq.current
+    const data = await api.episodeStoryboardGet({ episodeId: epId })
+    if (seq !== loadSeq.current) return   // 已有更新的加载，丢弃过期响应
+    setStory(data)
+    if (keepRun) return
+    const latest = data.latestRun
+    if (!latest) { setRun(null); return }
+    setRun({ id: latest.id, status: latest.status })
+    // 已结束的 run 也补一次 runStatus：交付物（剪映草稿 / MP4 / BGM）和逐镜
+    // 状态只存在于 runStatus 的响应里，不补的话刷新一次页面右栏就空了，
+    // 明明已经出片却看不到产物。运行中的 run 由轮询接手，不必抢跑。
+    if (latest.status === 'running') return
+    void api.runStatus({ runId: latest.id })
+      .then((s) => {
+        if (seq !== loadSeq.current) return
+        setRun({ id: latest.id, status: s.run.status, data: s })
+      })
+      .catch(() => { /* 补充信息而已，失败就维持没有 data 的状态 */ })
+  }, [api])
+
+  // 运行中每 2s 轮询。轮询不能因为一次网络抖动就永久停摆：早期实现是 catch
+  // 里直接 clearInterval，于是服务端重启（或任何瞬时错误）会让界面永远卡在
+  // 「生成中」，而后台其实早已结束。这里改成容错计数，连续失败若干次才放弃。
+  React.useEffect(() => {
+    if (!run || run.status !== 'running') return
+    const MAX_CONSECUTIVE_ERRORS = 5
+    let errors = 0
+    const t = setInterval(async () => {
+      try {
+        const s = await api.runStatus({ runId: run.id })
+        errors = 0
+        setRun({ id: run.id, status: s.run.status, data: s })
+        if (['completed', 'failed', 'cancelled', 'paused'].includes(s.run.status)) {
+          clearInterval(t)
+          // 所有终态都要刷一次剧集：早期只在 completed 时刷，导致失败/取消/
+          // 暂停后界面停在旧数据（图片明明生成好了还显示「待生成」）。
+          if (episodeId) void loadEpisode(episodeId, true)
+          const done = s.run.status === 'completed'
+          const msg = done ? '本集生成完成，交付物见右栏'
+            : s.run.status === 'paused' ? '已暂停，可点「继续生成」接着跑'
+            : s.run.status === 'cancelled' ? '已取消'
+            : '生成失败：' + (s.run?.error ?? '未知原因')
+          setLog(msg)
+          notify(msg, !done && s.run.status !== 'paused' && s.run.status !== 'cancelled')
+        }
+      } catch (e) {
+        errors += 1
+        if (errors >= MAX_CONSECUTIVE_ERRORS) {
+          clearInterval(t)
+          setLog(`状态查询连续失败 ${errors} 次，已停止轮询：` + String(e))
+        }
+      }
+    }, 2000)
+    return () => clearInterval(t)
+  }, [run?.id, run?.status, episodeId, api, loadEpisode, notify])
+
+  const running = run?.status === 'running'
+  const paused = run?.status === 'paused'
+  const locked = running || genBusy || batchRunning
+
+  const seriesReady = series !== null && series.project?.id === projectId
+  // 切换剧集时 story 还是上一集的数据，草稿也还是上一集的内容。此刻若放行
+  // 保存，就会把**上一集的剧本**写进**新选的这一集**——所以所有写操作都要
+  // 等这一位对齐；渲染侧同样据此改出骨架屏，不闪一屏"还没有分镜"。
+  const storyReady = story !== null && story.episode?.id === episodeId
+
+  const cast: any[] = seriesReady ? series.characters : (storyReady ? story.characters : [])
+  const stylePrefix: string = seriesReady ? series.project.stylePrefix : (storyReady ? story.project.stylePrefix : '')
+  const seriesEpisodes: EpisodeSummary[] = seriesReady ? series.episodes : []
+
+  const selectedProject = projects.find((p: any) => p.id === projectId) ?? null
+  const selectedEpisode = (selectedProject?.episodes ?? []).find((e: any) => e.id === episodeId) ?? null
+
+  // ── 导航 ──────────────────────────────────────────────
+  const openProject = React.useCallback((pid: string) => {
+    setProjectId(pid); setEpisodeId(null); setStory(null); setRun(null); setLog(''); setSentence('')
+    void loadSeries(pid)
+  }, [loadSeries])
+
+  const openEpisode = React.useCallback((pid: string, epId: string) => {
+    setProjectId(pid); setEpisodeId(epId); setLog(''); setSentence('')
+    void loadEpisode(epId)
+    if (series?.project?.id !== pid) void loadSeries(pid)
+  }, [loadEpisode, loadSeries, series])
+
+  // ── 动作：剧设定 ──────────────────────────────────────
+  const doGenerateBible = React.useCallback(async () => {
+    if (projectId === null) return
+    const text = sentence.trim()
+    if (text === '') { notify('先写一句话梗概', true); return }
+    setGenBusy(true); setLog('正在立项：写剧名、全剧主线与角色班底…')
+    try {
+      const r = await api.projectBibleGenerate({ projectId, oneSentence: text })
+      if (!r.ok) { setLog('立项失败：' + r.error); notify('立项失败：' + r.error, true); return }
+      await loadSeries(projectId)
+      await refreshProjects()
+      setLog('剧设定已生成，可以开始写第 1 集了')
+      notify('剧设定已生成')
+    } catch (e) {
+      setLog('立项失败：' + String(e)); notify('立项失败：' + String(e), true)
+    } finally { setGenBusy(false) }
+  }, [api, projectId, sentence, loadSeries, refreshProjects, notify])
+
+  const requestGenerateBible = () => {
+    if (sentence.trim() === '') { notify('先写一句话梗概', true); return }
+    if (seriesDraft.cast.length === 0) { void doGenerateBible(); return }
+    setConfirm({
+      title: '重新生成剧设定？',
+      description: '剧名、全剧主线与风格词会被覆盖；班底按名字对齐——同名角色保留已有定妆图，新剧本里没有的角色会被移除。已写好的各集分镜不受影响。',
+      confirmLabel: '覆盖并重新生成',
+      danger: true,
+      onConfirm: doGenerateBible,
+    })
+  }
+
+  const doSaveSeries = React.useCallback(async () => {
+    if (projectId === null || saveBusy || !seriesReady) return
+    const bad = seriesDraft.validate()
+    if (bad !== null) { notify(bad, true); return }
+    setSaveBusy(true)
+    try {
+      await api.projectSave({ id: projectId, ...seriesDraft.payload() })
+      seriesDraft.markSaved()
+      await loadSeries(projectId)
+      await refreshProjects()
+      setLog('剧设定已保存')
+      notify('剧设定已保存')
+    } catch (e) { notify('保存失败：' + String(e), true) }
+    finally { setSaveBusy(false) }
+  }, [api, projectId, seriesDraft, seriesReady, saveBusy, loadSeries, refreshProjects, notify])
+
+  const startBatchWrite = async (plan: BatchWritePlan) => {
+    if (projectId === null) return
+    setBatchOpen(false)
+    setLog('批量写作已启动，按集号顺序写…')
+    try {
+      setBatch(await api.seriesScriptStart({ projectId, ...plan }))
+      await refreshProjects()
+      await loadSeries(projectId)
+    } catch (e) {
+      setLog('启动失败：' + String(e))
+      notify(String(e).replace(/^Error:\s*/, ''), true)
+    }
+  }
+
+  const stopBatchWrite = async () => {
+    if (projectId === null) return
+    try {
+      const r = await api.seriesScriptCancel({ projectId })
+      setLog(r.note)
+      setBatch(await api.seriesScriptStatus({ projectId }))
+    } catch (e) { notify('停止失败：' + String(e), true) }
+  }
+
+  // ── 动作：本集 ────────────────────────────────────────
+  const doGenerateEpisode = React.useCallback(async () => {
+    if (episodeId === null) return
+    setGenBusy(true)
+    setLog(seriesDraft.cast.length === 0 ? '正在立项并写第 1 集，约 1~3 分钟…' : '正在写本集剧本，约 1~2 分钟…')
+    try {
+      const r = await api.episodeScriptGenerate({ episodeId, hint: sentence.trim() })
+      if (!r.ok) { setLog('剧本生成失败：' + r.error); notify('剧本生成失败：' + r.error, true); return }
+      await loadEpisode(episodeId)
+      // 顺带立项的话（新项目的第一集），剧设定和侧边栏的剧名都变了，得一起刷。
+      if (r.bibleCreated === true && projectId !== null) { await loadSeries(projectId); await refreshProjects() }
+      setSentence('')
+      setLog('本集剧本已生成，检查无误后就能生成本集')
+      notify(r.bibleCreated === true ? '已立项并写好第 1 集' : '本集剧本已生成')
+    } catch (e) {
+      setLog('剧本生成失败：' + String(e)); notify('剧本生成失败：' + String(e), true)
+    } finally { setGenBusy(false) }
+  }, [api, episodeId, projectId, sentence, seriesDraft.cast.length, loadEpisode, loadSeries, refreshProjects, notify])
+
+  const requestGenerateEpisode = () => {
+    if (draft.shots.length === 0) { void doGenerateEpisode(); return }
+    setConfirm({
+      title: '重写这一集？',
+      description: '本集已有的分镜和提示词会被整体覆盖，已生成的画面也需要重做。剧设定与班底不受影响。',
+      confirmLabel: '覆盖并重写',
+      danger: true,
+      onConfirm: doGenerateEpisode,
+    })
+  }
+
+  const doSaveEpisode = React.useCallback(async () => {
+    if (episodeId === null || saveBusy || !storyReady) return
+    const bad = draft.validate()
+    if (bad !== null) { notify(bad, true); return }
+    setSaveBusy(true)
+    try {
+      const { episode, shots } = draft.payload()
+      await api.episodeStoryboardSave({ episodeId, episode, shots })
+      draft.markSaved()
+      await loadEpisode(episodeId, true)
+      await refreshProjects()
+      setLog('本集已保存')
+      notify('本集已保存')
+    } catch (e) { notify('保存失败：' + String(e), true) }
+    finally { setSaveBusy(false) }
+  }, [api, episodeId, draft, storyReady, saveBusy, loadEpisode, refreshProjects, notify])
+
+  // ⌘S / Ctrl+S 保存当前这一页。工场是整页覆盖层，此时按下的保存只可能是想存这个。
+  // 处理函数走 ref：草稿每次渲染都是新对象，直接进依赖数组会让监听器每帧解绑重绑。
+  const saveRef = React.useRef<() => void>(() => {})
+  saveRef.current = () => {
+    if (locked) return
+    if (episodeId !== null) { if (draft.dirty) void doSaveEpisode() }
+    else if (seriesDraft.dirty) void doSaveSeries()
+  }
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        saveRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // ── 动作：生成运行 ────────────────────────────────────
+  const doRun = async () => {
+    if (episodeId === null || !storyReady) return
+    if (draft.dirty) { notify('有未保存的改动，先保存再生成', true); return }
+    setLog('本集生成已启动…')
+    try {
+      const { runId } = await api.runStart({ episodeId })
+      setRun({ id: runId, status: 'running' })
+    } catch (e) { setLog('启动失败：' + String(e)); notify('启动失败：' + String(e), true) }
+  }
+
+  const doStop = async (kind: 'pause' | 'cancel') => {
+    if (!run?.id) return
+    setLog(kind === 'pause' ? '正在暂停…' : '正在取消…')
+    try {
+      const r = kind === 'pause' ? await api.runPause({ runId: run.id }) : await api.runCancel({ runId: run.id })
+      setLog(r.note)
+      // 立刻停轮询；真实终态由下一次 loadEpisode 校正
+      setRun({ id: run.id, status: kind === 'pause' ? 'paused' : 'cancelled' })
+      if (episodeId) await loadEpisode(episodeId, true)
+    } catch (e) { notify((kind === 'pause' ? '暂停' : '取消') + '失败：' + String(e), true) }
+  }
+
+  const doResume = async () => {
+    if (episodeId === null) return
+    setLog('继续生成，已完成的分镜会自动跳过…')
+    try {
+      const { runId } = await api.runResume({ episodeId })
+      setRun({ id: runId, status: 'running' })
+    } catch (e) { notify('继续失败：' + String(e), true) }
+  }
+
+  // ── 动作：增删 ────────────────────────────────────────
+  const addEpisode = React.useCallback(async (pid: string) => {
+    try {
+      const ep = await api.episodeCreate({ projectId: pid })
+      await refreshProjects()
+      if (series?.project?.id === pid) await loadSeries(pid)
+      openEpisode(pid, ep.id)
+      notify('已新增一集')
+    } catch (e) { notify('新增剧集失败：' + String(e), true) }
+  }, [api, refreshProjects, loadSeries, openEpisode, series, notify])
+
+  const requestRemoveEpisode = (ep: { id: string; idx: number; title: string }) => {
+    setConfirm({
+      title: `删除第 ${ep.idx} 集${ep.title ? `「${ep.title}」` : ''}？`,
+      description: '本集的分镜与已生成的素材记录会一并删除；后面的集号会自动往前顺延。剧设定与班底不受影响。',
+      confirmLabel: '删除这一集',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await api.episodeDelete({ id: ep.id })
+          await refreshProjects()
+          if (projectId !== null) await loadSeries(projectId)
+          if (episodeId === ep.id) { setEpisodeId(null); setStory(null); setRun(null) }
+          notify('已删除该集')
+        } catch (e) { notify('删除失败：' + String(e), true) }
+      },
+    })
+  }
+
+  const requestRemoveSeries = () => {
+    if (projectId === null) return
+    const name = selectedProject?.title ?? seriesDraft.title
+    setConfirm({
+      title: `删除「${name}」？`,
+      description: '这部剧的全部剧集、班底、分镜与已生成的素材记录都会一并删除，且无法恢复。',
+      confirmLabel: '删除整部剧',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await api.projectDelete({ id: projectId })
+          await refreshProjects()
+          setProjectId(null); setEpisodeId(null); setSeries(null); setStory(null); setRun(null); setLog('')
+          notify('已删除整部剧')
+        } catch (e) { notify('删除失败：' + String(e), true) }
+      },
+    })
+  }
+
+  const requestRemoveCastMember = (index: number) => {
+    const member = seriesDraft.cast[index]
+    if (!member) return
+    setConfirm({
+      title: `把「${member.name || '这位角色'}」移出班底？`,
+      description: '保存后该角色的定妆图会被删除；各集分镜里对它的引用需要你自己改掉。',
+      confirmLabel: '移出班底',
+      danger: true,
+      onConfirm: () => { seriesDraft.removeMember(index) },
+    })
+  }
+
+  const requestRemoveShot = (index: number) => {
+    if (draft.shots.length <= MIN_SHOTS) {
+      notify(`分镜不能少于 ${MIN_SHOTS} 个（生成本集的下限）`, true)
+      return
+    }
+    setConfirm({
+      title: `删除第 ${index + 1} 镜？`,
+      description: '视频段是首尾帧相连的，相邻镜头已生成的视频会作废并需要重新生成。',
+      confirmLabel: '删除这一镜',
+      danger: true,
+      onConfirm: () => { draft.removeShot(index) },
+    })
+  }
+
+  // ── 缺 key 的兜底页 ───────────────────────────────────
+  if (env !== null && !env.arkKey) {
+    return (
+      <div className="cs-root">
+        <StudioTopBar crumbs={null} asideOpen={false} onToggleAside={null} onOpenProject={null} />
+        <div style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 40 }}>
+          <div className="cs-alert" style={{ maxWidth: 560 }}>
+            <IconWarningOutline16 size={16} />
+            <div>
+              <div style={{ fontWeight: 600, marginBottom: 4 }}>缺少 ARK_API_KEY</div>
+              请在 <span className="cs-code">/Users/jerry/Desktop/product/duanju-dreamfactory/.env</span> 里配置火山方舟密钥，
+              然后重启 <span className="cs-code">npm run web</span>。
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const inEpisode = episodeId !== null
+  const inProject = projectId !== null
+
+  return (
+    <div className="cs-root">
+      <StudioTopBar
+        crumbs={selectedProject === null ? null : {
+          project: selectedProject.title,
+          episode: selectedEpisode === null ? null
+            : `第${selectedEpisode.idx}集${selectedEpisode.title ? ' · ' + selectedEpisode.title : ''}`,
+        }}
+        asideOpen={asideOpen}
+        onToggleAside={() => setAsideOpen((v) => !v)}
+        onOpenProject={inEpisode && projectId !== null ? () => openProject(projectId) : null}
+      />
+
+      <div
+        className="cs-body"
+        data-aside={asideOpen ? 'open' : 'closed'}
+        style={{ ['--cs-aside' as any]: asideOpen ? ASIDE_WIDTH : '0px' }}
+      >
+        <ProjectRail
+          api={api}
+          projects={projects}
+          refresh={refreshProjects}
+          projectId={projectId}
+          episodeId={episodeId}
+          busy={locked}
+          ask={setConfirm}
+          notify={notify}
+          onOpenProject={openProject}
+          onOpenEpisode={openEpisode}
+          onAddEpisode={addEpisode}
+          requestRemoveEpisode={requestRemoveEpisode}
+          onProjectDeleted={() => {
+            setProjectId(null); setEpisodeId(null); setSeries(null); setStory(null); setRun(null); setLog('')
+          }}
+        />
+
+        <main className="cs-main">
+          {!inProject ? (
+            <div className="cs-hero">
+              <span className="cs-hero-mark"><GlyphClapper size={26} /></span>
+              <h1 className="cs-hero-title">一部剧，很多集</h1>
+              <p className="cs-hero-sub">
+                左边选一部剧，或新建一个项目。一句话立项，工场会定下剧名、主线与角色班底；
+                之后每加一集，都会接着前面的剧情往下写，人物和画风全剧统一。
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="cs-scroll">
+                <div className="cs-canvas">
+                  <div className="cs-composer">
+                    <input
+                      value={sentence}
+                      disabled={locked}
+                      placeholder={inEpisode
+                        ? (draft.shots.length > 0 ? '想怎么改这一集？（留空则顺着前情重写）' : '这一集想演什么？留空则顺着前情自动接')
+                        : '一句话梗概，例如：霸道总裁爱上酒吧小妹的爽剧'}
+                      onChange={(e) => setSentence(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter' || locked) return
+                        if (inEpisode) requestGenerateEpisode(); else requestGenerateBible()
+                      }}
+                    />
+                    <Button
+                      variant="primary"
+                      disabled={locked || (!inEpisode && sentence.trim() === '')}
+                      onClick={inEpisode ? requestGenerateEpisode : requestGenerateBible}
+                      icon={genBusy
+                        ? <IconLoadingOutline16 size={16} className="cs-spin" />
+                        : <IconSparkle16 size={16} />}
+                    >
+                      {genBusy ? '生成中'
+                        : inEpisode ? (draft.shots.length > 0 ? '重写本集' : '生成本集剧本')
+                        : (seriesDraft.cast.length > 0 ? '重新立项' : '生成剧设定')}
+                    </Button>
+                  </div>
+                  <div className="cs-composer-hint">
+                    {inEpisode
+                      ? (draft.shots.length > 0
+                        ? '重写会覆盖这一集的分镜；剧设定与班底不受影响。'
+                        : '会带着剧设定与前面各集的剧情来写，人物只从班底里挑。')
+                      : (seriesDraft.cast.length > 0
+                        ? '重新立项会覆盖剧名、主线与风格词，并按名字对齐班底。'
+                        : '先立项：定下剧名、全剧主线、统一风格词和角色班底，之后每一集都按它来写。')}
+                  </div>
+
+                  {inEpisode ? (
+                    storyReady
+                      ? <ScriptEditor
+                        draft={draft}
+                        cast={cast}
+                        stylePrefix={stylePrefix}
+                        disabled={locked}
+                        onOpenSeries={() => { if (projectId !== null) openProject(projectId) }}
+                        requestRemoveShot={requestRemoveShot}
+                      />
+                      : <div className="cs-skeleton" aria-label="加载中"><i /><i /><i /></div>
+                  ) : (
+                    seriesReady
+                      ? <SeriesView
+                        draft={seriesDraft}
+                        episodes={seriesEpisodes}
+                        disabled={locked}
+                        onOpenEpisode={(epId) => { if (projectId !== null) openEpisode(projectId, epId) }}
+                        onAddEpisode={() => { if (projectId !== null) void addEpisode(projectId) }}
+                        requestRemoveEpisode={requestRemoveEpisode}
+                        requestRemoveCastMember={requestRemoveCastMember}
+                        requestRemoveSeries={requestRemoveSeries}
+                        batch={batch}
+                      />
+                      : <div className="cs-skeleton" aria-label="加载中"><i /><i /><i /></div>
+                  )}
+                </div>
+              </div>
+
+              <div className="cs-dock">
+                <div className="cs-dock-inner">
+                  {inEpisode ? (
+                    <>
+                      <div className="cs-dock-meta">
+                        <span>{draft.shots.length} 镜</span>
+                        <SaveState dirty={draft.dirty} />
+                        <span className="cs-dock-msg" title={log}>{log}</span>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        onClick={() => { void doSaveEpisode() }}
+                        disabled={locked || saveBusy || !draft.dirty}
+                        title={!draft.dirty ? '没有未保存的改动' : undefined}
+                      >
+                        {saveBusy ? '保存中…' : '保存本集'}
+                      </Button>
+
+                      {running ? (
+                        <>
+                          {/* Tooltip 会 cloneElement 塞 ref，而 primitives 的 Button 是普通函数组件
+                              （没有 forwardRef），套上去 ref 挂不住、气泡也弹不出来——这里用原生
+                              title 属性即可，Button 的 ...rest 会透传到 <button> 上。 */}
+                          <Button variant="outline" title="停在当前分镜边界，已完成的保留，可继续"
+                            icon={<IconPauseOutline16 size={16} />} onClick={() => { void doStop('pause') }}>暂停</Button>
+                          <Button variant="outline" className="cs-btn-danger" title="中断本次生成，不再继续"
+                            icon={<IconStopFill16 size={16} />} onClick={() => { void doStop('cancel') }}>取消</Button>
+                        </>
+                      ) : paused ? (
+                        <Button variant="primary" icon={<IconPlayOutline16 size={16} />} onClick={() => { void doResume() }}>继续生成</Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          icon={<IconPlayOutline16 size={16} />}
+                          disabled={genBusy || draft.shots.length < MIN_SHOTS}
+                          title={draft.shots.length < MIN_SHOTS ? `至少 ${MIN_SHOTS} 镜才能生成` : undefined}
+                          onClick={() => { void doRun() }}
+                        >
+                          生成本集
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="cs-dock-meta">
+                        <span>{seriesEpisodes.length} 集 · {seriesDraft.cast.length} 位角色</span>
+                        {batchRunning
+                          ? <span className="cs-tag" data-tone="run">
+                            写第 {batch?.currentIdx ?? '?'} 集 · {batch?.done ?? 0}/{batch?.total ?? 0}
+                          </span>
+                          : <SaveState dirty={seriesDraft.dirty} />}
+                        <span className="cs-dock-msg" title={log}>{log}</span>
+                      </div>
+                      {/* 加一集归「剧集」卡片右上角的「新增一集」，这里不重复放。
+                          底栏的主按钮留给这一页真正的主操作：把整部剧写出来。 */}
+                      <Button
+                        variant="outline"
+                        onClick={() => { void doSaveSeries() }}
+                        disabled={locked || saveBusy || !seriesDraft.dirty}
+                        title={!seriesDraft.dirty ? '没有未保存的改动' : undefined}
+                      >
+                        {saveBusy ? '保存中…' : '保存剧设定'}
+                      </Button>
+                      {batchRunning ? (
+                        <Button variant="outline" className="cs-btn-danger"
+                          icon={<IconStopFill16 size={16} />} onClick={() => { void stopBatchWrite() }}
+                          title="当前这一集写完就停，已写好的都保留">
+                          停止写作
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          icon={<IconSparkle16 size={16} />}
+                          disabled={locked || seriesDraft.cast.length === 0}
+                          title={seriesDraft.cast.length === 0 ? '先立项，定下剧名、主线与角色班底' : undefined}
+                          onClick={() => setBatchOpen(true)}
+                        >
+                          一键写全部剧集
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </main>
+
+        <PreviewPane
+          story={story}
+          run={run}
+          api={api}
+          notify={notify}
+          reload={async () => { if (episodeId !== null) await loadEpisode(episodeId, true) }}
+          onCollapse={() => setAsideOpen(false)}
+        />
+      </div>
+
+      {toastNode}
+      <BatchWriteDialog
+        open={batchOpen}
+        episodes={seriesEpisodes}
+        onClose={() => setBatchOpen(false)}
+        onStart={(plan) => { void startBatchWrite(plan) }}
+      />
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
+    </div>
+  )
+}
+
+/**
+ * 保存状态指示。
+ *
+ * 光有一个常年置灰的「保存」按钮，看上去像坏了——它其实是在说"没东西可存"。
+ * 把这句话显式写出来，置灰就有了理由。
+ */
+function SaveState({ dirty }: { dirty: boolean }) {
+  if (dirty) return <span className="cs-tag" data-tone="warn">未保存</span>
+  return (
+    <span className="cs-dock-saved">
+      <IconCheckOutline14 size={13} />
+      已保存
+    </span>
+  )
+}
+
+/** 工场顶栏：品牌 + 面包屑 + 模式切换 + 预览栏开关。 */
+function StudioTopBar({ crumbs, asideOpen, onToggleAside, onOpenProject }: {
+  crumbs: { project: string; episode: string | null } | null
+  asideOpen: boolean
+  onToggleAside: (() => void) | null
+  /** 在剧集页时，面包屑里的剧名可点回剧设定页。 */
+  onOpenProject: (() => void) | null
+}) {
+  return (
+    <header className="cs-topbar">
+      <span className="cs-brand">
+        <span className="cs-brand-mark"><GlyphClapper size={15} /></span>
+        短剧工场
+      </span>
+      <span className="cs-sep" />
+      <nav className="cs-crumbs">
+        {crumbs === null ? (
+          <span className="cs-crumb">未选择项目</span>
+        ) : (
+          <>
+            {onOpenProject === null
+              ? <span className="cs-crumb cs-crumb-cur">{crumbs.project}</span>
+              : <button type="button" className="cs-crumb cs-crumb-link" onClick={onOpenProject} title="回到剧设定">{crumbs.project}</button>}
+            {crumbs.episode !== null && <span>/</span>}
+            {crumbs.episode !== null && <span className="cs-crumb cs-crumb-cur">{crumbs.episode}</span>}
+          </>
+        )}
+      </nav>
+      <div className="cs-topbar-right">
+        {onToggleAside !== null && (
+          <Tooltip label={asideOpen ? '收起预览栏' : '展开预览栏'} side="bottom">
+            <button type="button" className="cs-iconbtn" onClick={onToggleAside}
+              aria-label={asideOpen ? '收起预览栏' : '展开预览栏'} aria-pressed={asideOpen}>
+              <IconPanelLeftOutline16 size={16} />
+            </button>
+          </Tooltip>
+        )}
+        <ModeSwitch />
+      </div>
+    </header>
+  )
+}

@@ -1,0 +1,344 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
+import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, SeriesBible, ShotRow } from './types.js'
+
+const SCHEMA_V1 = `
+CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied_at INT NOT NULL);
+CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, title TEXT NOT NULL, cover_shot_id TEXT, status TEXT NOT NULL DEFAULT 'idle', created_at INT NOT NULL, updated_at INT NOT NULL);
+CREATE TABLE IF NOT EXISTS episodes(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, idx INT NOT NULL, title TEXT NOT NULL DEFAULT '', logline TEXT NOT NULL DEFAULT '', style_prefix TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'idle', created_at INT NOT NULL, updated_at INT NOT NULL);
+CREATE TABLE IF NOT EXISTS characters(id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episodes(id) ON DELETE CASCADE, name TEXT NOT NULL, appearance TEXT NOT NULL, ref_url TEXT, archive_url TEXT, status TEXT NOT NULL DEFAULT 'pending', error TEXT);
+CREATE TABLE IF NOT EXISTS shots(id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episodes(id) ON DELETE CASCADE, idx INT NOT NULL, characters TEXT NOT NULL DEFAULT '[]', image_prompt TEXT NOT NULL, motion_prompt TEXT NOT NULL, duration REAL NOT NULL, subtitle_text TEXT NOT NULL, subtitle_size INT NOT NULL DEFAULT 15, subtitle_color TEXT NOT NULL DEFAULT '#FFFFFF', image_url TEXT, video_url TEXT, video_actual_duration REAL, status TEXT NOT NULL DEFAULT 'pending', error TEXT, retry_count INT NOT NULL DEFAULT 0, seed TEXT);
+CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episodes(id) ON DELETE CASCADE, stage TEXT, status TEXT NOT NULL, progress TEXT NOT NULL DEFAULT '{}', error TEXT, started_at INT NOT NULL, finished_at INT);
+CREATE TABLE IF NOT EXISTS deliverables(id TEXT PRIMARY KEY, episode_id TEXT NOT NULL REFERENCES episodes(id) ON DELETE CASCADE, kind TEXT NOT NULL, value TEXT NOT NULL, created_at INT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_shots_episode ON shots(episode_id, idx);
+CREATE INDEX IF NOT EXISTS idx_episodes_project ON episodes(project_id, idx);
+`
+
+/**
+ * v2：把「剧」的身份从剧集提到项目。
+ *
+ * 三件事：
+ *   1. projects 增加 synopsis（全剧梗概）与 style_prefix（统一风格词）；
+ *   2. characters 从 episode_id 改挂 project_id——角色班底与定妆图全剧共用；
+ *   3. 回填：项目标题/梗概/风格词从第 1 集借过来（项目名还是占位符时），
+ *      角色按名字跨集合并，优先保留已经有定妆图的那一行。
+ *
+ * characters 要换外键只能重建表（SQLite 不支持改 FK），所以走
+ * 建新表 → 灌数据 → 换名 的老套路。episodes.style_prefix 留着不删：
+ * 删列有 SQLite 版本门槛，而留一个没人读的列是零风险的。
+ */
+const SCHEMA_V2 = `
+ALTER TABLE projects ADD COLUMN synopsis TEXT NOT NULL DEFAULT '';
+ALTER TABLE projects ADD COLUMN style_prefix TEXT NOT NULL DEFAULT '';
+CREATE TABLE characters_v2(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, appearance TEXT NOT NULL, ref_url TEXT, archive_url TEXT, status TEXT NOT NULL DEFAULT 'pending', error TEXT);
+CREATE UNIQUE INDEX idx_characters_project_name ON characters_v2(project_id, name);
+`
+
+// SQLite 行字段是 snake_case，接口是 camelCase；所有 SELECT 返回处都要经过这些映射函数。
+type RawRow = Record<string, any>
+
+function mapProjectRow(r: RawRow): ProjectRow {
+  return { id: r.id, title: r.title, synopsis: r.synopsis ?? '', stylePrefix: r.style_prefix ?? '', coverShotId: r.cover_shot_id, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at }
+}
+
+function mapEpisodeRow(r: RawRow): EpisodeRow {
+  // style_prefix 列是 v1 遗留，不再映射：画风统一在项目层。
+  return { id: r.id, projectId: r.project_id, idx: r.idx, title: r.title, logline: r.logline, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at }
+}
+
+function mapCharacterRow(r: RawRow): CharacterRow {
+  return { id: r.id, projectId: r.project_id, name: r.name, appearance: r.appearance, refUrl: r.ref_url, archiveUrl: r.archive_url, status: r.status, error: r.error }
+}
+
+function mapShotRow(r: RawRow): ShotRow {
+  return {
+    id: r.id, episodeId: r.episode_id, idx: r.idx, characters: JSON.parse(r.characters) as string[],
+    imagePrompt: r.image_prompt, motionPrompt: r.motion_prompt, duration: r.duration,
+    subtitleText: r.subtitle_text, subtitleSize: r.subtitle_size, subtitleColor: r.subtitle_color,
+    imageUrl: r.image_url, videoUrl: r.video_url, videoActualDuration: r.video_actual_duration,
+    status: r.status, error: r.error, retryCount: r.retry_count, seed: r.seed,
+  }
+}
+
+function mapRunRow(r: RawRow): RunRow {
+  return { id: r.id, episodeId: r.episode_id, stage: r.stage, status: r.status, progress: r.progress, error: r.error, startedAt: r.started_at, finishedAt: r.finished_at }
+}
+
+function mapDeliverableRow(r: RawRow): DeliverableRow {
+  return { id: r.id, episodeId: r.episode_id, kind: r.kind, value: r.value, createdAt: r.created_at }
+}
+
+export class ComicDb {
+  readonly db: DatabaseSync
+  /**
+   * @param path - 库文件位置。默认 `$DSH_HOME/comic-studio/comic-studio.db`；
+   *   设 `COMIC_STUDIO_DB` 可指到别处——跑端到端验证时用它开一个一次性的库，
+   *   免得把测试用的项目建到真实数据里。
+   */
+  constructor(path = process.env.COMIC_STUDIO_DB || dshHomePath('comic-studio', 'comic-studio.db')) {
+    mkdirSync(dirname(path), { recursive: true })
+    this.db = new DatabaseSync(path)
+    this.db.exec('PRAGMA journal_mode = WAL')
+    this.migrate()
+  }
+  private migrate() {
+    // 首次打开时 schema_migrations 尚未创建，先建表再读版本，保证迁移幂等且不报错。
+    this.db.exec('CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied_at INT NOT NULL)')
+    const row = this.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null }
+    const current = row.v ?? 0
+    if (current < 1) {
+      this.db.exec('BEGIN'); try { this.db.exec(SCHEMA_V1)
+        this.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (1, ?)').run(Date.now())
+        this.db.exec('COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    }
+    if (current < 2) {
+      this.db.exec('BEGIN'); try {
+        this.db.exec(SCHEMA_V2)
+        this.liftSeriesFieldsToProject()
+        this.db.exec('DROP TABLE characters; ALTER TABLE characters_v2 RENAME TO characters;')
+        this.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (2, ?)').run(Date.now())
+        this.db.exec('COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    }
+  }
+
+  /**
+   * v2 回填：把每个项目第 1 集里的"剧"信息搬到项目上，并把各集角色按名字
+   * 合并成一份全剧班底。
+   *
+   * 项目名只在还是占位符（新项目/未命名项目/空）时才覆盖——用户手动起过名
+   * 的项目不该被剧集标题顶掉。角色合并优先保留**已有定妆图**的那一行，
+   * 这样迁移完不用重出图。
+   */
+  private liftSeriesFieldsToProject(): void {
+    const PLACEHOLDERS = new Set(['', '新项目', '未命名项目'])
+    const projects = this.db.prepare('SELECT id, title FROM projects').all() as RawRow[]
+    for (const p of projects) {
+      const eps = this.db.prepare('SELECT * FROM episodes WHERE project_id = ? ORDER BY idx').all(p.id) as RawRow[]
+      const first = eps[0]
+      if (first) {
+        const title = PLACEHOLDERS.has(String(p.title ?? '').trim()) && String(first.title ?? '').trim() !== ''
+          ? String(first.title)
+          : String(p.title)
+        this.db.prepare('UPDATE projects SET title = ?, synopsis = ?, style_prefix = ? WHERE id = ?')
+          .run(title, String(first.logline ?? ''), String(first.style_prefix ?? ''), p.id)
+      }
+      // 跨集合并角色：同名只留一行，有定妆图的优先。
+      const merged = new Map<string, RawRow>()
+      for (const ep of eps) {
+        const rows = this.db.prepare('SELECT * FROM characters WHERE episode_id = ?').all(ep.id) as RawRow[]
+        for (const c of rows) {
+          const prev = merged.get(c.name)
+          if (!prev || (!prev.ref_url && c.ref_url)) merged.set(c.name, c)
+        }
+      }
+      for (const c of merged.values()) {
+        this.db.prepare('INSERT INTO characters_v2(id,project_id,name,appearance,ref_url,archive_url,status,error) VALUES (?,?,?,?,?,?,?,?)')
+          .run(c.id, p.id, c.name, c.appearance, c.ref_url, c.archive_url, c.status, c.error)
+      }
+    }
+  }
+  // ---- projects ----
+  listProjects(): ProjectRow[] { return this.db.prepare('SELECT * FROM projects ORDER BY updated_at DESC').all().map(mapProjectRow) }
+  getProject(id: string): ProjectRow | undefined { const r = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id); return r ? mapProjectRow(r) : undefined }
+  createProject(title: string): ProjectRow {
+    const p: ProjectRow = { id: randomUUID(), title, synopsis: '', stylePrefix: '', coverShotId: null, status: 'idle', createdAt: Date.now(), updatedAt: Date.now() }
+    this.db.prepare('INSERT INTO projects(id,title,synopsis,style_prefix,cover_shot_id,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(p.id, p.title, p.synopsis, p.stylePrefix, p.coverShotId, p.status, p.createdAt, p.updatedAt)
+    return p
+  }
+  renameProject(id: string, title: string): void { this.db.prepare('UPDATE projects SET title = ?, updated_at = ? WHERE id = ?').run(title, Date.now(), id) }
+  /** 更新项目层的「剧」信息（剧名 / 全剧梗概 / 统一风格词）。 */
+  updateProject(id: string, patch: Partial<Pick<ProjectRow, 'title' | 'synopsis' | 'stylePrefix' | 'status'>>): void {
+    const p = this.getProject(id); if (!p) throw new Error('project not found')
+    const n = { ...p, ...patch }
+    this.db.prepare('UPDATE projects SET title=?, synopsis=?, style_prefix=?, status=?, updated_at=? WHERE id=?')
+      .run(n.title, n.synopsis, n.stylePrefix, n.status, Date.now(), id)
+  }
+  deleteProject(id: string): void { this.db.prepare('DELETE FROM projects WHERE id = ?').run(id) }
+  duplicateProject(id: string, newTitle: string): ProjectRow {
+    this.db.exec('BEGIN'); try {
+      const src = this.getProject(id); if (!src) throw new Error('project not found')
+      const p = this.createProject(newTitle)
+      this.updateProject(p.id, { synopsis: src.synopsis, stylePrefix: src.stylePrefix })
+      // 班底属于项目，复制一次即可（v1 是每集一份，复制时会重复 N 遍）。
+      for (const c of this.listCharacters(id)) {
+        this.insertCharacter({ ...c, id: randomUUID(), projectId: p.id, status: 'pending', refUrl: c.refUrl, archiveUrl: c.archiveUrl, error: null })
+      }
+      for (const ep of this.listEpisodes(id)) {
+        const nep = this.createEpisode(p.id, ep.idx, ep.title)
+        this.updateEpisode(nep.id, { title: ep.title, logline: ep.logline })
+        for (const s of this.listShots(ep.id)) {
+          this.insertShot({ ...s, id: randomUUID(), episodeId: nep.id, imageUrl: null, videoUrl: null, videoActualDuration: null, status: 'pending', error: null, retryCount: 0, seed: null })
+        }
+      }
+      this.db.exec('COMMIT')
+      return p
+    } catch (e) { this.db.exec('ROLLBACK'); throw e }
+  }
+  // ---- episodes ----
+  listEpisodes(projectId: string): EpisodeRow[] { return this.db.prepare('SELECT * FROM episodes WHERE project_id = ? ORDER BY idx').all(projectId).map(mapEpisodeRow) }
+  getEpisode(id: string): EpisodeRow | undefined { const r = this.db.prepare('SELECT * FROM episodes WHERE id = ?').get(id); return r ? mapEpisodeRow(r) : undefined }
+  createEpisode(projectId: string, idx: number, title: string): EpisodeRow {
+    const ep: EpisodeRow = { id: randomUUID(), projectId, idx, title, logline: '', status: 'idle', createdAt: Date.now(), updatedAt: Date.now() }
+    this.db.prepare('INSERT INTO episodes(id,project_id,idx,title,logline,style_prefix,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(ep.id, ep.projectId, ep.idx, ep.title, ep.logline, '', ep.status, ep.createdAt, ep.updatedAt)
+    return ep
+  }
+  updateEpisode(id: string, patch: Partial<Pick<EpisodeRow, 'title' | 'logline' | 'status'>>): void {
+    const ep = this.getEpisode(id); if (!ep) throw new Error('episode not found')
+    const next = { ...ep, ...patch }
+    this.db.prepare('UPDATE episodes SET title=?, logline=?, status=?, updated_at=? WHERE id=?')
+      .run(next.title, next.logline, next.status, Date.now(), id)
+  }
+  deleteEpisode(id: string): void {
+    const ep = this.getEpisode(id); if (!ep) return
+    this.db.exec('BEGIN'); try {
+      this.db.prepare('DELETE FROM episodes WHERE id = ?').run(id)
+      // 集号必须连续：删掉第 2 集后，第 3 集要变成第 2 集，否则侧边栏会
+      // 出现 1、3、4 这种断号，"第几集"也不再等于它在剧里的位置。
+      //
+      // 标题若恰好就是「第<旧集号>集」，说明它是派生出来的占位名而不是用户
+      // 起的名字，一并跟着重排——否则会出现"第 2 集"这一行标题写着"第3集"。
+      const rest = this.db.prepare('SELECT id, idx, title FROM episodes WHERE project_id = ? ORDER BY idx').all(ep.projectId) as RawRow[]
+      const stmt = this.db.prepare('UPDATE episodes SET idx = ?, title = ? WHERE id = ?')
+      rest.forEach((r, i) => {
+        const next = i + 1
+        const title = String(r.title ?? '') === `第${r.idx}集` ? `第${next}集` : String(r.title ?? '')
+        stmt.run(next, title, r.id)
+      })
+      this.db.exec('COMMIT')
+    } catch (e) { this.db.exec('ROLLBACK'); throw e }
+  }
+  // ---- characters（项目级班底）----
+  listCharacters(projectId: string): CharacterRow[] { return this.db.prepare('SELECT * FROM characters WHERE project_id = ? ORDER BY rowid').all(projectId).map(mapCharacterRow) }
+  getCharacter(projectId: string, name: string): CharacterRow | undefined { const r = this.db.prepare('SELECT * FROM characters WHERE project_id = ? AND name = ?').get(projectId, name); return r ? mapCharacterRow(r) : undefined }
+  insertCharacter(c: CharacterRow): void {
+    this.db.prepare('INSERT INTO characters(id,project_id,name,appearance,ref_url,archive_url,status,error) VALUES (?,?,?,?,?,?,?,?)')
+      .run(c.id, c.projectId, c.name, c.appearance, c.refUrl, c.archiveUrl, c.status, c.error)
+  }
+  updateCharacter(id: string, patch: Partial<Pick<CharacterRow, 'name' | 'appearance' | 'refUrl' | 'archiveUrl' | 'status' | 'error'>>): void {
+    const raw = this.db.prepare('SELECT * FROM characters WHERE id = ?').get(id); if (!raw) throw new Error('character not found')
+    const c = mapCharacterRow(raw)
+    const n = { ...c, ...patch }
+    this.db.prepare('UPDATE characters SET name=?, appearance=?, ref_url=?, archive_url=?, status=?, error=? WHERE id=?')
+      .run(n.name, n.appearance, n.refUrl, n.archiveUrl, n.status, n.error, id)
+  }
+  /** 按名字对齐全剧班底：同名更新 appearance（保留定妆图），新增插入，缺失删除。 */
+  syncCharacters(projectId: string, characters: { name: string; appearance: string }[]): void {
+    this.db.exec('BEGIN'); try {
+      const existing = this.listCharacters(projectId)
+      const want = new Set(characters.map((c) => c.name))
+      for (const c of existing) {
+        if (!want.has(c.name)) this.db.prepare('DELETE FROM characters WHERE id = ?').run(c.id)
+      }
+      for (const c of characters) {
+        const found = this.getCharacter(projectId, c.name)
+        if (found) this.updateCharacter(found.id, { appearance: c.appearance })
+        else this.insertCharacter({ id: randomUUID(), projectId, name: c.name, appearance: c.appearance, refUrl: null, archiveUrl: null, status: 'pending', error: null })
+      }
+      this.db.exec('COMMIT')
+    } catch (e) { this.db.exec('ROLLBACK'); throw e }
+  }
+  /** 追加班底成员：已存在的名字原样保留（连同定妆图），只补新人。 */
+  addCharacters(projectId: string, characters: { name: string; appearance: string }[]): void {
+    this.db.exec('BEGIN'); try {
+      for (const c of characters) {
+        if (this.getCharacter(projectId, c.name)) continue
+        this.insertCharacter({ id: randomUUID(), projectId, name: c.name, appearance: c.appearance, refUrl: null, archiveUrl: null, status: 'pending', error: null })
+      }
+      this.db.exec('COMMIT')
+    } catch (e) { this.db.exec('ROLLBACK'); throw e }
+  }
+  // ---- shots ----
+  listShots(episodeId: string): ShotRow[] { return this.db.prepare('SELECT * FROM shots WHERE episode_id = ? ORDER BY idx').all(episodeId).map(mapShotRow) }
+  getShot(id: string): ShotRow | undefined { const r = this.db.prepare('SELECT * FROM shots WHERE id = ?').get(id); return r ? mapShotRow(r) : undefined }
+  insertShot(s: ShotRow): void {
+    this.db.prepare('INSERT INTO shots(id,episode_id,idx,characters,image_prompt,motion_prompt,duration,subtitle_text,subtitle_size,subtitle_color,image_url,video_url,video_actual_duration,status,error,retry_count,seed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(s.id, s.episodeId, s.idx, JSON.stringify(s.characters), s.imagePrompt, s.motionPrompt, s.duration, s.subtitleText, s.subtitleSize, s.subtitleColor, s.imageUrl, s.videoUrl, s.videoActualDuration, s.status, s.error, s.retryCount, s.seed)
+  }
+  deleteShot(id: string): void { this.db.prepare('DELETE FROM shots WHERE id=?').run(id) }
+
+  /** 重排 idx 为连续的 1..N。分镜必须连号——视频段是首尾帧链式的，
+   *  中间断号会让 imageUrls[idx-1] 索引错位。 */
+  renumberShots(episodeId: string, orderedIds: string[]): void {
+    const stmt = this.db.prepare('UPDATE shots SET idx=? WHERE id=?')
+    orderedIds.forEach((id, i) => stmt.run(i + 1, id))
+  }
+
+  updateShot(id: string, patch: Partial<Pick<ShotRow, 'characters' | 'imagePrompt' | 'motionPrompt' | 'duration' | 'subtitleText' | 'subtitleSize' | 'subtitleColor' | 'imageUrl' | 'videoUrl' | 'videoActualDuration' | 'status' | 'error' | 'retryCount' | 'seed'>>): void {
+    const s = this.getShot(id); if (!s) throw new Error('shot not found')
+    const n = { ...s, ...patch }
+    this.db.prepare('UPDATE shots SET characters=?, image_prompt=?, motion_prompt=?, duration=?, subtitle_text=?, subtitle_size=?, subtitle_color=?, image_url=?, video_url=?, video_actual_duration=?, status=?, error=?, retry_count=?, seed=? WHERE id=?')
+      .run(JSON.stringify(n.characters), n.imagePrompt, n.motionPrompt, n.duration, n.subtitleText, n.subtitleSize, n.subtitleColor, n.imageUrl, n.videoUrl, n.videoActualDuration, n.status, n.error, n.retryCount, n.seed, id)
+  }
+  // ---- runs ----
+  createRun(episodeId: string): RunRow {
+    const r: RunRow = { id: randomUUID(), episodeId, stage: null, status: 'running', progress: '{}', error: null, startedAt: Date.now(), finishedAt: null }
+    this.db.prepare('INSERT INTO runs(id,episode_id,stage,status,progress,error,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(r.id, r.episodeId, r.stage, r.status, r.progress, r.error, r.startedAt, r.finishedAt)
+    return r
+  }
+  updateRun(id: string, patch: Partial<Pick<RunRow, 'stage' | 'status' | 'progress' | 'error' | 'finishedAt'>>): void {
+    const raw = this.db.prepare('SELECT * FROM runs WHERE id = ?').get(id); if (!raw) throw new Error('run not found')
+    const r = mapRunRow(raw)
+    const n = { ...r, ...patch }
+    this.db.prepare('UPDATE runs SET stage=?, status=?, progress=?, error=?, finished_at=? WHERE id=?')
+      .run(n.stage, n.status, n.progress, n.error, n.finishedAt, id)
+  }
+  getRun(id: string): RunRow | undefined { const r = this.db.prepare('SELECT * FROM runs WHERE id = ?').get(id); return r ? mapRunRow(r) : undefined }
+  latestRun(episodeId: string): RunRow | undefined { const r = this.db.prepare('SELECT * FROM runs WHERE episode_id = ? ORDER BY started_at DESC LIMIT 1').get(episodeId); return r ? mapRunRow(r) : undefined }
+  // ---- deliverables ----
+  putDeliverable(episodeId: string, kind: DeliverableRow['kind'], value: string): void {
+    this.db.prepare('INSERT INTO deliverables(id,episode_id,kind,value,created_at) VALUES (?,?,?,?,?)').run(randomUUID(), episodeId, kind, value, Date.now())
+  }
+  listDeliverables(episodeId: string): DeliverableRow[] { return this.db.prepare('SELECT * FROM deliverables WHERE episode_id = ? ORDER BY created_at').all(episodeId).map(mapDeliverableRow) }
+  // ---- 剧本生成的批量写入 ----
+
+  /**
+   * 落全剧设定。班底走 syncCharacters 而不是「删了重建」：重建会连同已生成的
+   * 定妆图一起丢掉，重新出图既费积分、又会让已经出过片的旧集人物换脸。
+   */
+  saveSeriesBible(projectId: string, bible: SeriesBible): void {
+    this.updateProject(projectId, { title: bible.title, synopsis: bible.synopsis, stylePrefix: bible.stylePrefix })
+    this.syncCharacters(projectId, bible.characters)
+  }
+
+  /** 落单集剧本：整集分镜替换，班底不动（班底归项目）。 */
+  saveEpisodeScript(episodeId: string, script: EpisodeScript): void {
+    this.db.exec('BEGIN'); try {
+      this.db.prepare('DELETE FROM shots WHERE episode_id = ?').run(episodeId)
+      script.shots.forEach((s, i) => this.insertShot({
+        id: randomUUID(), episodeId, idx: i + 1, characters: s.characters, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt,
+        duration: s.duration, subtitleText: s.subtitleText, subtitleSize: 15, subtitleColor: '#FFFFFF',
+        imageUrl: null, videoUrl: null, videoActualDuration: null, status: 'pending', error: null, retryCount: 0, seed: null,
+      }))
+      this.updateEpisode(episodeId, { title: script.title, logline: script.logline })
+      this.db.exec('COMMIT')
+    } catch (e) { this.db.exec('ROLLBACK'); throw e }
+  }
+  loadEpisodeScript(episodeId: string): EpisodeScript {
+    const ep = this.getEpisode(episodeId); if (!ep) throw new Error('episode not found')
+    return {
+      title: ep.title, logline: ep.logline,
+      shots: this.listShots(episodeId).map(s => ({ characters: s.characters, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt, duration: s.duration, subtitleText: s.subtitleText })),
+    }
+  }
+
+  /**
+   * 写这一集剧本时喂给模型的"前情提要"：本集之前每一集的集号、标题、梗概
+   * 与末镜台词。没有它，第 2 集就只是另一个独立故事——这正是 v1 的病根。
+   */
+  priorEpisodes(projectId: string, beforeIdx: number): { idx: number; title: string; logline: string; lastLine: string }[] {
+    return this.listEpisodes(projectId)
+      .filter((e) => e.idx < beforeIdx)
+      .map((e) => {
+        const shots = this.listShots(e.id)
+        return { idx: e.idx, title: e.title, logline: e.logline, lastLine: shots.at(-1)?.subtitleText ?? '' }
+      })
+  }
+}

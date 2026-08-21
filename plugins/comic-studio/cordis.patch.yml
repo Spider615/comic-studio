@@ -1,0 +1,5 @@
+# dsh-comic-studio：一句话生成 AI 短剧平台（服务端 bundle + 客户端 row 二合一）。
+# 服务端 row：
+- insert:
+    - id: comic-studio
+      name: dsh-comic-studio

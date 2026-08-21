@@ -1,0 +1,4 @@
+# dsh-comic-ffmpeg 被 profile 列入 bundles 时应用的配置层。
+- insert:
+    - id: comic-ffmpeg
+      name: dsh-comic-ffmpeg

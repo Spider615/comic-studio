@@ -1,0 +1,55 @@
+{
+  "name": "dsh-comic-studio",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": "./lib/client.js",
+    "./typert": "./typert.host.js",
+    "./remote": "./typert.remote-client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "lib",
+    "typert.contract.js",
+    "typert.host.js",
+    "typert.remote-client.js",
+    "cordis.patch.yml"
+  ],
+  "scripts": {
+    "build": "tsc -p . && node build-client.mjs build",
+    "dev": "tsc -p . && node build-client.mjs watch",
+    "test": "node --experimental-strip-types --test 'test/*.ts'"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^7.0.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-locale"
+      ],
+      "platform": "web"
+    }
+  },
+  "private": true
+}

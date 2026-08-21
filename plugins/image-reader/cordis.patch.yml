@@ -1,0 +1,5 @@
+# dsh-image-reader bundle：为所有会话提供 image_describe 工具，
+# 让纯文本对话模型通过豆包视觉模型「看图」。
+- insert:
+    - id: image-reader
+      name: dsh-image-reader
