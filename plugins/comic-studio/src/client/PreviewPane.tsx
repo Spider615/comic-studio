@@ -8,8 +8,27 @@
  * runStatus 每 2 秒返回一次最新 shots，用它就能实时看到图片逐张出现。
  */
 import * as React from 'react'
-import { Tooltip, IconPanelLeftOutline16, IconRefreshOutline14 } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  Button, Tooltip,
+  IconPanelLeftOutline16, IconRefreshOutline14, IconPlayOutline16, IconCopyOutline16,
+  writeClipboard,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StudioApi } from './StudioView.js'
+import type { ViewerItem } from './MediaViewer.js'
+import { GlyphEye } from './icons.js'
+
+/**
+ * 本机文件的 HTTP 出口，与服务端 media-route.ts 的 MEDIA_ROUTE 对应。
+ *
+ * 成片 MP4 落在磁盘上，页面跑在浏览器里——`file://` 打不开，只给一串路径
+ * 等于看不到。走这条只读路由才能真的播起来（服务端限定在 comic-studio
+ * 目录内，并支持 Range，所以能拖进度条）。
+ */
+const MEDIA_ROUTE = '/comic-studio/media'
+const mediaUrl = (absPath: string) => `${MEDIA_ROUTE}?p=${encodeURIComponent(absPath)}`
+
+/** 分镜的 videoUrl 是远端直链或 data URI，能直接喂给 <video>；本机路径要走路由。 */
+const playableUrl = (v: string) => (/^(https?:|data:|blob:)/.test(v) ? v : mediaUrl(v))
 
 /** 流水线阶段顺序，与服务端 pipeline.ts 的 progress(stage) 一一对应。 */
 const STAGES: { id: string; label: string }[] = [
@@ -38,16 +57,26 @@ export interface PreviewPaneProps {
   reload: () => Promise<void>
   onCollapse(): void
   notify(text: string, bad?: boolean): void
+  /** 打开大图/视频查看器（状态在 StudioView，中栏也用同一个）。 */
+  openViewer(items: ViewerItem[], index?: number): void
+  /** 打开查看器并定位到某一镜，可左右翻看整集。 */
+  viewShot(idx: number, fallbackSrc?: string): void
 }
 
-export function PreviewPane({ story, run, api, reload, onCollapse, notify }: PreviewPaneProps) {
+export function PreviewPane({ story, run, api, reload, onCollapse, notify, openViewer, viewShot }: PreviewPaneProps) {
   const running = run?.status === 'running'
   const progress = run?.data !== undefined ? safeJson(run.data.run?.progress) : null
   const runShots: any[] = run?.data?.shots ?? []
 
+  // 只有**运行中**才让 runStatus 的快照盖住 story：那时 story 是旧的，
+  // runStatus 每 2 秒回一次最新分镜，用它才能看到图逐张出现。
+  //
+  // 运行一结束，情况反过来——轮询停了，run.data.shots 就此冻结，而 story
+  // 每次 loadEpisode 都是新的。此时再让快照压在上面，就会出现「点了重试、
+  // 库里已经清空，格子却还是那张失败的旧图」。
   const byIdx = new Map<number, any>()
   for (const s of story?.shots ?? []) byIdx.set(s.idx, s)
-  for (const s of runShots) byIdx.set(s.idx, { ...byIdx.get(s.idx), ...s })
+  if (running) for (const s of runShots) byIdx.set(s.idx, { ...byIdx.get(s.idx), ...s })
   const shots = [...byIdx.values()].sort((a, b) => a.idx - b.idx)
 
   // 停在哪一阶段：运行中读 progress.stage，已结束读 runs.stage（服务端每次
@@ -68,11 +97,43 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify }: Pre
   const finished = run !== null && run !== undefined && !running
   const deliverables: any[] = run?.data?.deliverables ?? []
 
+  // ── 图与段是两回事 ────────────────────────────────────────────
+  // 视频是**首尾帧**生成的：N 张图只连出 N-1 段，第 i 段 = 图i(首帧) → 图i+1(尾帧)，
+  // 落库时挂在第 i 镜的 videoUrl 上。最后一张图只当尾帧，自己永远不会有视频段。
+  //
+  // 所以一镜的 status='failed' 有两种含义，必须分开看，否则会出现「图好好的却
+  // 标着失败」，以及"每张图各挂一个重出视频按钮"这种一图一片的错觉：
+  //   没有 imageUrl → 是**出图**失败
+  //   有 imageUrl   → 图是好的，失败的是它往后连的那一段视频
+  const imageFailed = (s: any) => s.status === 'failed' && !(s.imageUrl != null && s.imageUrl !== '')
+  const segments = shots.slice(0, -1).map((from: any, i: number) => {
+    const to = shots[i + 1]
+    const videoUrl = from.videoUrl
+    const ready = videoUrl != null && videoUrl !== ''
+    return {
+      no: from.idx,
+      from, to, videoUrl,
+      state: ready ? 'ready'
+        : from.status === 'failed' && !imageFailed(from) ? 'failed'
+        : 'pending',
+      error: from.error,
+      shotId: from.id,
+    }
+  })
+  const readySegments = segments.filter((g) => g.state === 'ready').length
+
+  const [copied, setCopied] = React.useState(false)
+
   const [retrying, setRetrying] = React.useState<string | null>(null)
   const retry = async (shotId: string) => {
     setRetrying(shotId)
-    try { await api.shotRetry({ shotId }); await reload(); notify('已标记重做，下次一键生成时重出这一镜') }
-    catch (e) { notify('重试失败：' + String(e), true) }
+    try {
+      const r = await api.shotRetry({ shotId })
+      await reload()
+      notify(r.keptImage
+        ? '已标记重出视频，这一镜的图保留'
+        : '已标记重做，下次生成时连图带片重出这一镜')
+    } catch (e) { notify('重试失败：' + String(e), true) }
     finally { setRetrying(null) }
   }
 
@@ -136,21 +197,46 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify }: Pre
           ) : (
             <div className="cs-cells">
               {shots.map((s: any) => {
-                const failed = s.status === 'failed'
+                // 这一格只表达"图"的状态：出片失败不该把好好的图标成红的。
+                const failed = imageFailed(s)
                 const has = s.imageUrl != null && s.imageUrl !== ''
+                const hasVideo = s.videoUrl != null && s.videoUrl !== ''
+                // 清空重做过的镜：库里跟"从没生成过"一样是 pending + 空 URL，
+                // 只有 retryCount 能证明它是被人工标记过的。
+                const queued = !has && !failed && (s.retryCount ?? 0) > 0
                 return (
-                  <div className="cs-cell" key={s.id ?? s.idx} data-tone={failed ? 'err' : undefined}
+                  <div className="cs-cell" key={s.id ?? s.idx} data-video={hasVideo || undefined}
+                    data-tone={failed ? 'err' : queued ? 'warn' : undefined}
                     title={failed ? String(s.error ?? '失败') : (s.subtitleText ?? '')}>
-                    {has ? <img src={s.imageUrl} alt={`镜${s.idx}`} loading="lazy" /> : null}
-                    {!has && (running ? <span className="cs-cell-skel" /> : <span className="cs-cell-empty">待生成</span>)}
+                    {has ? (
+                      <button type="button" className="cs-cell-open" title={`看大图：镜 ${s.idx}`}
+                        onClick={() => viewShot(s.idx, s.imageUrl)}>
+                        <img src={s.imageUrl} alt={`镜${s.idx}`} loading="lazy" />
+                        <span className="cs-eye"><GlyphEye size={18} /></span>
+                      </button>
+                    ) : null}
+                    {/* 出片成功的镜：盖一个播放钮，点开就能看这一段。
+                        以前视频只存在库里，界面上一点痕迹都没有。 */}
+                    {hasVideo && (
+                      <button type="button" className="cs-cell-play"
+                        title={`播放第 ${s.idx} 镜的视频段`}
+                        onClick={() => openViewer([{ kind: 'video', src: playableUrl(s.videoUrl), title: `第 ${s.idx} 段（镜${s.idx} → 镜${s.idx + 1}）`, caption: s.subtitleText }])}>
+                        <IconPlayOutline16 size={18} />
+                      </button>
+                    )}
+                    {!has && (running
+                      ? <span className="cs-cell-skel" />
+                      : <span className="cs-cell-empty" data-tone={queued ? 'warn' : undefined}>
+                        {queued ? '已标记重做' : '待生成'}
+                      </span>)}
                     <span className="cs-cell-idx">{s.idx}</span>
                     {/* 失败态让位给「重试」按钮：两者都贴底，同时出现会压在一起。 */}
                     {has && !failed && (s.subtitleText ?? '') !== '' && <span className="cs-cell-foot">{s.subtitleText}</span>}
                     {failed && (
                       <button type="button" className="cs-cell-retry" disabled={retrying === s.id}
-                        title="清空这一镜已生成的图和视频，下次「一键生成」时重做"
+                        title="这一镜的图没出来，下次「生成本集」时重出"
                         onClick={() => { void retry(s.id) }}>
-                        {retrying === s.id ? <IconRefreshOutline14 size={11} className="cs-spin" /> : '重试'}
+                        {retrying === s.id ? <IconRefreshOutline14 size={11} className="cs-spin" /> : '重出这张图'}
                       </button>
                     )}
                   </div>
@@ -159,6 +245,59 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify }: Pre
             </div>
           )}
         </section>
+
+        {segments.length > 0 && (
+          <section className="cs-aside-sec">
+            <div className="cs-aside-sec-title">
+              视频段
+              <span className="cs-grow" />
+              <span style={{ fontWeight: 400 }}>{readySegments}/{segments.length}</span>
+            </div>
+            {/* 把"首尾帧"这件事画出来：每一行是一段，两端是它的首帧和尾帧。
+                N 张图连出 N-1 段，最后一张只当尾帧——列表长度自己就说明了这点。 */}
+            <div className="cs-segs">
+              {segments.map((g) => (
+                <div className="cs-seg-row" key={g.shotId ?? g.no} data-tone={g.state === 'failed' ? 'err' : g.state === 'ready' ? 'ok' : undefined}>
+                  <span className="cs-seg-pair">
+                    {g.from.imageUrl
+                      ? <button type="button" className="cs-seg-thumb" title={`看大图：镜 ${g.no}（首帧）`}
+                        onClick={() => viewShot(g.no, g.from.imageUrl)}>
+                        <img src={g.from.imageUrl} alt="" /><span className="cs-eye"><GlyphEye size={11} /></span>
+                      </button>
+                      : <i />}
+                    <span className="cs-seg-arrow">→</span>
+                    {g.to.imageUrl
+                      ? <button type="button" className="cs-seg-thumb" title={`看大图：镜 ${g.no + 1}（尾帧）`}
+                        onClick={() => viewShot(g.no + 1, g.to.imageUrl)}>
+                        <img src={g.to.imageUrl} alt="" /><span className="cs-eye"><GlyphEye size={11} /></span>
+                      </button>
+                      : <i />}
+                  </span>
+                  <span className="cs-seg-body">
+                    <span className="cs-seg-label">第 {g.no} 段</span>
+                    <span className="cs-seg-sub">镜{g.no} → 镜{g.no + 1}</span>
+                  </span>
+                  {g.state === 'ready' && (
+                    <button type="button" className="cs-seg-btn" title={`播放第 ${g.no} 段`}
+                      onClick={() => openViewer([{ kind: 'video', src: playableUrl(g.videoUrl), title: `第 ${g.no} 段（镜${g.no} → 镜${g.no + 1}）` }])}>
+                      <IconPlayOutline16 size={14} />播放
+                    </button>
+                  )}
+                  {g.state === 'failed' && (
+                    <button type="button" className="cs-seg-btn cs-seg-btn-err" disabled={retrying === g.shotId}
+                      title={String(g.error ?? '出片失败') + '\n重出这一段的视频，两端的图都保留'}
+                      onClick={() => { void retry(g.shotId) }}>
+                      {retrying === g.shotId
+                        ? <IconRefreshOutline14 size={12} className="cs-spin" />
+                        : <><IconRefreshOutline14 size={12} />重出</>}
+                    </button>
+                  )}
+                  {g.state === 'pending' && <span className="cs-tag">待出片</span>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {finished && deliverables.length > 0 && (
           <section className="cs-aside-sec">
@@ -177,8 +316,20 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify }: Pre
                     {d.kind === 'mp4' && (
                       <>
                         <div className="cs-deliver-k">成片 MP4</div>
+                        {/* 直接内嵌播放：本机文件经 media 路由喂给 <video>，
+                            不必再让用户自己去访达里翻。 */}
+                        <video className="cs-deliver-video" src={mediaUrl(d.value)} controls preload="metadata" />
+                        <div className="cs-deliver-actions">
+                          <Button size="sm" variant="outline" icon={<IconPlayOutline16 size={14} />}
+                            onClick={() => openViewer([{ kind: 'video', src: mediaUrl(d.value), title: '成片 MP4', caption: d.value }])}>
+                            放大看
+                          </Button>
+                          <Button size="sm" variant="ghost" icon={<IconCopyOutline16 size={14} />}
+                            onClick={() => { void writeClipboard(d.value); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+                            {copied ? '已复制' : '复制路径'}
+                          </Button>
+                        </div>
                         <div className="cs-deliver-v">{d.value}</div>
-                        <div className="cs-card-note" style={{ marginTop: 4 }}>本机文件，可用 QuickTime 打开。</div>
                       </>
                     )}
                     {d.kind === 'bgm' && (
@@ -195,6 +346,7 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify }: Pre
           </section>
         )}
       </div>
+
     </aside>
   )
 }

@@ -40,3 +40,20 @@ export function GlyphClapper({ size = 15, className }: GlyphProps) {
     </svg>
   )
 }
+
+/**
+ * 眼睛：图片"可以点开看大图"的悬浮提示。
+ *
+ * primitives 的 ic_ds_* 里没有眼睛（最接近的 IconInspectOutline12 是放大镜，
+ * 语义偏"检查"而不是"预览"），所以自己画一个。线宽给到 1.4——它经常压在
+ * 半透明黑底上，太细会糊。
+ */
+export function GlyphEye({ size = 16, className }: GlyphProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path d="M1.6 8s2.5-4.2 6.4-4.2S14.4 8 14.4 8s-2.5 4.2-6.4 4.2S1.6 8 1.6 8Z"
+        stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="8" cy="8" r="1.9" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  )
+}

@@ -186,7 +186,7 @@ const episodeStoryboardSaveParameter$schema = z.object({
 })
 const runStartParameter$schema = z.object({ episodeId: z.string() })
 const runStatusParameter$schema = z.object({ runId: z.string() })
-const shotRetryParameter$schema = z.object({ shotId: z.string() })
+const shotRetryParameter$schema = z.object({ shotId: z.string(), scope: z.enum(['video', 'all']).optional() })
 
 // ---- 结果 schema ---------------------------------------------------------
 
@@ -233,6 +233,7 @@ const seriesWriteState$schema = z.object({
 })
 
 const noteResult$schema = z.object({ ok: z.boolean(), note: z.string() })
+const shotRetryResult$schema = z.object({ scope: z.string(), keptImage: z.boolean() })
 
 const episodeStoryboardGetResult$schema = z.object({
   project: projectRow$schema,
@@ -292,7 +293,7 @@ export const INVOCATIONS = [
   direct('episodeStoryboardSave', [jsonParameter('EpisodeStoryboardSaveRequest', episodeStoryboardSaveParameter$schema)], strictResult('Void', voidResult$schema)),
   direct('runStart', [jsonParameter('RunStartRequest', runStartParameter$schema)], strictResult('RunStartResult', runStartResult$schema)),
   direct('runStatus', [jsonParameter('RunStatusRequest', runStatusParameter$schema)], strictResult('RunStatusResult', runStatusResult$schema)),
-  direct('shotRetry', [jsonParameter('ShotRetryRequest', shotRetryParameter$schema)], strictResult('Void', voidResult$schema)),
+  direct('shotRetry', [jsonParameter('ShotRetryRequest', shotRetryParameter$schema)], strictResult('ShotRetryResult', shotRetryResult$schema)),
 ]
 
 // ---- Host FaceModel（只有 Host 半边用）-----------------------------------
@@ -330,7 +331,7 @@ export const MODEL = {
         member('episodeStoryboardSave', "@Remote('episodeStoryboardSave') episodeStoryboardSave(request: EpisodeStoryboardSaveRequest): Promise<null>"),
         member('runStart', "@Remote('runStart') runStart(request: RunStartRequest): Promise<RunStartResult>"),
         member('runStatus', "@Remote('runStatus') runStatus(request: RunStatusRequest): Promise<RunStatusResult>"),
-        member('shotRetry', "@Remote('shotRetry') shotRetry(request: ShotRetryRequest): Promise<null>"),
+        member('shotRetry', "@Remote('shotRetry') shotRetry(request: ShotRetryRequest): Promise<ShotRetryResult>"),
       ],
       types: [
         type('ProjectListItem', 'export interface ProjectListItem { readonly id: string; readonly title: string; readonly status: string; readonly episodeCount: number; readonly updatedAt: number; readonly episodes: readonly { readonly id: string; readonly idx: number; readonly title: string; readonly status: string }[] }'),
@@ -365,7 +366,8 @@ export const MODEL = {
         type('RunStartResult', 'export interface RunStartResult { readonly runId: string }'),
         type('RunStatusRequest', 'export interface RunStatusRequest { readonly runId: string }'),
         type('RunStatusResult', 'export interface RunStatusResult { readonly run: RunRow; readonly shots: readonly ShotRow[]; readonly deliverables: readonly DeliverableRow[] }'),
-        type('ShotRetryRequest', 'export interface ShotRetryRequest { readonly shotId: string }'),
+        type('ShotRetryRequest', "export interface ShotRetryRequest { readonly shotId: string; readonly scope?: 'video' | 'all' }"),
+        type('ShotRetryResult', 'export interface ShotRetryResult { readonly scope: string; readonly keptImage: boolean }'),
         type('CastMember', 'export interface CastMember { readonly name: string; readonly appearance: string }'),
         type('SeriesBible', 'export interface SeriesBible { readonly title: string; readonly synopsis: string; readonly stylePrefix: string; readonly characters: readonly CastMember[] }'),
         type('EpisodeScript', 'export interface EpisodeScript { readonly title: string; readonly logline: string; readonly shots: readonly EpisodeScriptShot[] }'),

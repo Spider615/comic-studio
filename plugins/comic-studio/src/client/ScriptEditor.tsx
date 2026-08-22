@@ -20,6 +20,7 @@ import {
   IconRightUpOutline14,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Card, Field } from './ui.js'
+import { GlyphEye } from './icons.js'
 import { MIN_SHOTS, type ScriptDraft } from './scriptDraft.js'
 
 export interface ScriptEditorProps {
@@ -28,14 +29,24 @@ export interface ScriptEditorProps {
   cast: { id?: string; name: string; refUrl?: string | null }[]
   /** 全剧统一风格词（只读展示）。 */
   stylePrefix: string
+  /**
+   * 每一镜的**最新生成态**（status / error / imageUrl / videoUrl），按 shot id 索引。
+   *
+   * 不能从 draft 里读：草稿只在 episode.updatedAt 变化时重新播种，而「重出视频」
+   * 只动 shot 不动 episode——于是重试完这一行还挂着「失败」。生成态本来也不属于
+   * 草稿（它不参与保存），归 story 管才对。
+   */
+  liveById: Map<string, { status?: string; error?: string | null; imageUrl?: string | null; videoUrl?: string | null }>
   disabled: boolean
   /** 跳到剧设定页去改班底 / 风格词。 */
   onOpenSeries(): void
+  /** 点缩略图看大图，并能左右翻看整集。 */
+  onViewShot(idx: number, fallbackSrc?: string): void
   /** 删除分镜等破坏性操作走统一的确认弹窗。 */
   requestRemoveShot(index: number): void
 }
 
-export function ScriptEditor({ draft, cast, stylePrefix, disabled, onOpenSeries, requestRemoveShot }: ScriptEditorProps) {
+export function ScriptEditor({ draft, cast, stylePrefix, liveById, disabled, onOpenSeries, onViewShot, requestRemoveShot }: ScriptEditorProps) {
   const [open, setOpen] = React.useState<Record<number, boolean>>({})
   const allOpen = draft.shots.length > 0 && draft.shots.every((_, i) => open[i] === true)
 
@@ -110,11 +121,13 @@ export function ScriptEditor({ draft, cast, stylePrefix, disabled, onOpenSeries,
                 key={s.id ?? `new-${i}`}
                 index={i}
                 shot={s}
+                live={(s.id !== undefined ? liveById.get(s.id) : undefined) ?? {}}
                 cast={cast}
                 draft={draft}
                 disabled={disabled}
                 open={open[i] === true}
                 onToggle={() => setOpen((o) => ({ ...o, [i]: !(o[i] === true) }))}
+                onView={onViewShot}
                 onRemove={() => requestRemoveShot(i)}
               />
             ))}
@@ -149,17 +162,32 @@ const SHOT_LABEL: Record<string, string> = {
   failed: '失败',
 }
 
-function ShotCard({ index, shot, cast, draft, disabled, open, onToggle, onRemove }: {
+/**
+ * status='failed' 有两种含义，只写「失败」看不出坏在哪一步：
+ *   没有图 → 出图就没成
+ *   有图   → 图是好的，坏的是它往后连的那一段视频（首尾帧生成，第 i 段 = 图i→图i+1）
+ */
+function shotStatusLabel(status: string, hasImage: boolean): string {
+  if (status === 'failed') return hasImage ? '出片失败' : '出图失败'
+  return SHOT_LABEL[status] ?? status
+}
+
+function ShotCard({ index, shot, live, cast, draft, disabled, open, onToggle, onView, onRemove }: {
   index: number
   shot: import('./scriptDraft.js').DraftShot
+  live: { status?: string; error?: string | null; imageUrl?: string | null; videoUrl?: string | null }
   cast: { id?: string; name: string }[]
   draft: ScriptDraft
   disabled: boolean
   open: boolean
   onToggle(): void
+  onView(idx: number, fallbackSrc?: string): void
   onRemove(): void
 }) {
-  const status = shot.status ?? ''
+  // 生成态一律以 story 的最新值为准，草稿里的那份可能是上一次播种时的快照。
+  const status = live.status ?? shot.status ?? ''
+  const error = live.error ?? shot.error
+  const imageUrl = live.imageUrl !== undefined ? live.imageUrl : shot.imageUrl
   const tone = SHOT_TONE[status]
   return (
     <article className="cs-shot" data-open={open}>
@@ -172,17 +200,23 @@ function ShotCard({ index, shot, cast, draft, disabled, open, onToggle, onRemove
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle() } }}
       >
         <span className="cs-shot-no">{index + 1}</span>
-        {shot.imageUrl != null && shot.imageUrl !== ''
-          ? <img className="cs-shot-thumb" src={shot.imageUrl} alt="" />
-          : null}
+        {imageUrl != null && imageUrl !== '' ? (
+          // 缩略图只有 18×32，不点开根本看不清画面对不对。
+          // stopPropagation：点图是"看大图"，不该顺带把这一镜折叠/展开。
+          <button type="button" className="cs-shot-thumb-btn" title={`看大图：镜 ${index + 1}`}
+            onClick={(e) => { e.stopPropagation(); onView(index + 1, imageUrl) }}>
+            <img className="cs-shot-thumb" src={imageUrl} alt="" />
+            <span className="cs-eye"><GlyphEye size={11} /></span>
+          </button>
+        ) : null}
         <span className="cs-shot-line" data-empty={(shot.subtitleText ?? '') === ''}>
           {shot.subtitleText !== '' ? shot.subtitleText : (shot.imagePrompt !== '' ? shot.imagePrompt : '（空镜，点开填写）')}
         </span>
         {status !== '' && status !== 'pending' && (
           // 失败原因可能是一整段（方舟风控拒绝那类），标题行只放"失败"两个字，
           // 全文进 title 与展开后的错误条，否则整行会被一条报错撑爆。
-          <span className="cs-tag" data-tone={tone} title={status === 'failed' ? String(shot.error ?? '') : undefined}>
-            {SHOT_LABEL[status] ?? status}
+          <span className="cs-tag" data-tone={tone} title={status === 'failed' ? String(error ?? '') : undefined}>
+            {shotStatusLabel(status, imageUrl != null && imageUrl !== '')}
           </span>
         )}
         <span className="cs-shot-dur">{shot.duration}s</span>
@@ -193,8 +227,8 @@ function ShotCard({ index, shot, cast, draft, disabled, open, onToggle, onRemove
 
       {open && (
         <div className="cs-shot-body">
-          {status === 'failed' && (shot.error ?? '') !== '' && (
-            <div className="cs-shot-err">{shot.error}</div>
+          {status === 'failed' && (error ?? '') !== '' && (
+            <div className="cs-shot-err">{error}</div>
           )}
           <Field label="台词 / 字幕">
             <textarea className="cs-in" rows={2} value={shot.subtitleText} disabled={disabled}

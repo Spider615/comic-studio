@@ -17,6 +17,7 @@ import {
   IconWarningOutline16,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Card, Field } from './ui.js'
+import { GlyphEye } from './icons.js'
 import type { SeriesDraft } from './seriesDraft.js'
 import type { SeriesWriteState } from './StudioView.js'
 
@@ -39,13 +40,15 @@ export interface SeriesViewProps {
   requestRemoveEpisode(episode: EpisodeSummary): void
   requestRemoveCastMember(index: number): void
   requestRemoveSeries(): void
+  /** 点定妆图看大图。 */
+  onViewPortrait(name: string, src: string): void
   /** 批量写作进度；用来给分集列表逐行标出"写作中 / 已写好 / 失败"。 */
   batch: SeriesWriteState | null
 }
 
 export function SeriesView({
   draft, episodes, disabled, onOpenEpisode, onAddEpisode,
-  requestRemoveEpisode, requestRemoveCastMember, requestRemoveSeries, batch,
+  requestRemoveEpisode, requestRemoveCastMember, requestRemoveSeries, batch, onViewPortrait,
 }: SeriesViewProps) {
   const batchRunning = batch !== null && batch.status === 'running'
   const byIdx = new Map((batch?.results ?? []).map((r) => [r.idx, r]))
@@ -83,11 +86,15 @@ export function SeriesView({
         )}
         {draft.cast.map((c, i) => (
           <div className="cs-char" key={c.id ?? `new-${i}`}>
-            <span className="cs-char-face">
-              {c.refUrl != null && c.refUrl !== ''
-                ? <img src={c.refUrl} alt={c.name} />
-                : (c.name.slice(0, 1) || '?')}
-            </span>
+            {c.refUrl != null && c.refUrl !== '' ? (
+              <button type="button" className="cs-char-face cs-char-face-btn" title={`看${c.name}的定妆图`}
+                onClick={() => onViewPortrait(c.name, c.refUrl!)}>
+                <img src={c.refUrl} alt={c.name} />
+                <span className="cs-eye"><GlyphEye size={14} /></span>
+              </button>
+            ) : (
+              <span className="cs-char-face">{c.name.slice(0, 1) || '?'}</span>
+            )}
             <input className="cs-in cs-char-name" value={c.name} disabled={disabled}
               onChange={(e) => draft.renameMember(i, e.target.value)} placeholder="角色名" />
             <input className="cs-in cs-char-look" value={c.appearance} disabled={disabled}

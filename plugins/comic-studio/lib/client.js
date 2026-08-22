@@ -40,11 +40,11 @@ var exports = module.exports;
       name: () => name
     });
     module.exports = __toCommonJS(index_exports);
-    var React10 = __toESM(require("react"), 1);
+    var React11 = __toESM(require("react"), 1);
 
     // src/client/StudioView.tsx
-    var React9 = __toESM(require("react"), 1);
-    var import_dsh_client_ui_primitives7 = require("@deepseek-ai/dsh-client-ui-primitives");
+    var React10 = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives8 = require("@deepseek-ai/dsh-client-ui-primitives");
 
     // src/client/ProjectRail.tsx
     var React = __toESM(require("react"), 1);
@@ -422,6 +422,41 @@ var exports = module.exports;
       return { notify, node };
     }
 
+    // src/client/icons.tsx
+    var import_jsx_runtime3 = require("react/jsx-runtime");
+    function GlyphChat({ size = 15, className }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", className, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+        "path",
+        {
+          d: "M8 2.4c3.2 0 5.6 2 5.6 4.7 0 2.7-2.4 4.7-5.6 4.7-.53 0-1.05-.05-1.53-.15l-2.4 1.3a.4.4 0 0 1-.59-.42l.33-1.86C2.99 9.85 2.4 8.6 2.4 7.1 2.4 4.4 4.8 2.4 8 2.4Z",
+          stroke: "currentColor",
+          strokeWidth: "1.3",
+          strokeLinejoin: "round"
+        }
+      ) });
+    }
+    function GlyphClapper({ size = 15, className }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", className, "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("rect", { x: "1.6", y: "6.1", width: "12.8", height: "7.6", rx: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("rect", { x: "1.6", y: "2.6", width: "12.8", height: "3.5", rx: "1", stroke: "currentColor", strokeWidth: "1.3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("path", { d: "m5.6 2.6-1.6 3.5M9.9 2.6 8.3 6.1", stroke: "currentColor", strokeWidth: "1.2", strokeLinecap: "round" })
+      ] });
+    }
+    function GlyphEye({ size = 16, className }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", className, "aria-hidden": "true", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          "path",
+          {
+            d: "M1.6 8s2.5-4.2 6.4-4.2S14.4 8 14.4 8s-2.5 4.2-6.4 4.2S1.6 8 1.6 8Z",
+            stroke: "currentColor",
+            strokeWidth: "1.4",
+            strokeLinejoin: "round"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("circle", { cx: "8", cy: "8", r: "1.9", stroke: "currentColor", strokeWidth: "1.4" })
+      ] });
+    }
+
     // src/client/scriptDraft.ts
     var React3 = __toESM(require("react"), 1);
     var MIN_SHOTS = 4;
@@ -532,8 +567,8 @@ var exports = module.exports;
     }
 
     // src/client/ScriptEditor.tsx
-    var import_jsx_runtime3 = require("react/jsx-runtime");
-    function ScriptEditor({ draft, cast, stylePrefix, disabled, onOpenSeries, requestRemoveShot }) {
+    var import_jsx_runtime4 = require("react/jsx-runtime");
+    function ScriptEditor({ draft, cast, stylePrefix, liveById, disabled, onOpenSeries, onViewShot, requestRemoveShot }) {
       const [open2, setOpen] = React4.useState({});
       const allOpen = draft.shots.length > 0 && draft.shots.every((_, i) => open2[i] === true);
       const count2 = draft.shots.length;
@@ -544,10 +579,10 @@ var exports = module.exports;
           setOpen({});
         }
       }, [count2]);
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Card, { title: "\u672C\u96C6\u4FE1\u606F", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-grid2", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u672C\u96C6\u6807\u9898", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Card, { title: "\u672C\u96C6\u4FE1\u606F", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-grid2", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u672C\u96C6\u6807\u9898", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
               "input",
               {
                 className: "cs-in",
@@ -557,7 +592,7 @@ var exports = module.exports;
                 placeholder: "\u8FD9\u4E00\u96C6\u53EB\u4EC0\u4E48"
               }
             ) }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u672C\u96C6\u6897\u6982", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u672C\u96C6\u6897\u6982", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
               "input",
               {
                 className: "cs-in",
@@ -568,27 +603,27 @@ var exports = module.exports;
               }
             ) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inherit", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inherit-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-label", children: "\u5168\u5267\u73ED\u5E95" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chips", children: cast.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u73ED\u5E95" }) : cast.map((c) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-chip", "data-static": "true", children: [
-                c.refUrl != null && c.refUrl !== "" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("img", { className: "cs-chip-face", src: c.refUrl, alt: "" }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-inherit", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-inherit-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-label", children: "\u5168\u5267\u73ED\u5E95" }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-chips", children: cast.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u73ED\u5E95" }) : cast.map((c) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-chip", "data-static": "true", children: [
+                c.refUrl != null && c.refUrl !== "" && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("img", { className: "cs-chip-face", src: c.refUrl, alt: "" }),
                 c.name
               ] }, c.id ?? c.name)) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inherit-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-label", children: "\u7EDF\u4E00\u98CE\u683C\u8BCD" }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-inherit-text", children: stylePrefix || "\uFF08\u672A\u8BBE\u7F6E\uFF09" })
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-inherit-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-label", children: "\u7EDF\u4E00\u98CE\u683C\u8BCD" }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-inherit-text", children: stylePrefix || "\uFF08\u672A\u8BBE\u7F6E\uFF09" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.Button, { size: "sm", variant: "ghost", onClick: onOpenSeries, icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconRightUpOutline14, { size: 14 }), children: "\u53BB\u5267\u8BBE\u5B9A\u91CC\u4FEE\u6539" })
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.Button, { size: "sm", variant: "ghost", onClick: onOpenSeries, icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.IconRightUpOutline14, { size: 14 }), children: "\u53BB\u5267\u8BBE\u5B9A\u91CC\u4FEE\u6539" })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
           Card,
           {
             title: "\u5206\u955C",
             note: `${draft.shots.length} \u955C${draft.shots.length < MIN_SHOTS ? `\uFF08\u5C11\u4E8E ${MIN_SHOTS} \u955C\u65E0\u6CD5\u751F\u6210\u672C\u96C6\uFF09` : ""}`,
-            actions: draft.shots.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            actions: draft.shots.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
               import_dsh_client_ui_primitives3.Button,
               {
                 size: "sm",
@@ -598,26 +633,28 @@ var exports = module.exports;
               }
             ) : void 0,
             children: [
-              draft.shots.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-card-note", children: "\u8FD9\u4E00\u96C6\u8FD8\u6CA1\u6709\u5206\u955C\u3002\u5728\u4E0A\u9762\u5199\u4E00\u53E5\u300C\u8FD9\u96C6\u60F3\u6F14\u4EC0\u4E48\u300D\u751F\u6210\uFF0C\u6216\u624B\u52A8\u52A0\u4E00\u955C\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-shots", children: draft.shots.map((s, i) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              draft.shots.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-card-note", children: "\u8FD9\u4E00\u96C6\u8FD8\u6CA1\u6709\u5206\u955C\u3002\u5728\u4E0A\u9762\u5199\u4E00\u53E5\u300C\u8FD9\u96C6\u60F3\u6F14\u4EC0\u4E48\u300D\u751F\u6210\uFF0C\u6216\u624B\u52A8\u52A0\u4E00\u955C\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-shots", children: draft.shots.map((s, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 ShotCard,
                 {
                   index: i,
                   shot: s,
+                  live: (s.id !== void 0 ? liveById.get(s.id) : void 0) ?? {},
                   cast,
                   draft,
                   disabled,
                   open: open2[i] === true,
                   onToggle: () => setOpen((o) => ({ ...o, [i]: !(o[i] === true) })),
+                  onView: onViewShot,
                   onRemove: () => requestRemoveShot(i)
                 },
                 s.id ?? `new-${i}`
               )) }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { style: { marginTop: 10 }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: { marginTop: 10 }, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 import_dsh_client_ui_primitives3.Button,
                 {
                   size: "sm",
                   variant: "outline",
-                  icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconPlusOutline16, { size: 14 }),
+                  icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.IconPlusOutline16, { size: 14 }),
                   disabled,
                   onClick: () => draft.insertShotAfter(draft.shots.length - 1),
                   children: "\u672B\u5C3E\u52A0\u4E00\u955C"
@@ -639,11 +676,17 @@ var exports = module.exports;
       video_ready: "\u5DF2\u51FA\u7247",
       failed: "\u5931\u8D25"
     };
-    function ShotCard({ index, shot, cast, draft, disabled, open: open2, onToggle, onRemove }) {
-      const status = shot.status ?? "";
+    function shotStatusLabel(status, hasImage) {
+      if (status === "failed") return hasImage ? "\u51FA\u7247\u5931\u8D25" : "\u51FA\u56FE\u5931\u8D25";
+      return SHOT_LABEL[status] ?? status;
+    }
+    function ShotCard({ index, shot, live, cast, draft, disabled, open: open2, onToggle, onView, onRemove }) {
+      const status = live.status ?? shot.status ?? "";
+      const error = live.error ?? shot.error;
+      const imageUrl = live.imageUrl !== void 0 ? live.imageUrl : shot.imageUrl;
       const tone = SHOT_TONE[status];
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("article", { className: "cs-shot", "data-open": open2, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("article", { className: "cs-shot", "data-open": open2, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
           "header",
           {
             className: "cs-shot-head",
@@ -658,23 +701,42 @@ var exports = module.exports;
               }
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-shot-no", children: index + 1 }),
-              shot.imageUrl != null && shot.imageUrl !== "" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("img", { className: "cs-shot-thumb", src: shot.imageUrl, alt: "" }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-shot-line", "data-empty": (shot.subtitleText ?? "") === "", children: shot.subtitleText !== "" ? shot.subtitleText : shot.imagePrompt !== "" ? shot.imagePrompt : "\uFF08\u7A7A\u955C\uFF0C\u70B9\u5F00\u586B\u5199\uFF09" }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-shot-no", children: index + 1 }),
+              imageUrl != null && imageUrl !== "" ? (
+                // 缩略图只有 18×32，不点开根本看不清画面对不对。
+                // stopPropagation：点图是"看大图"，不该顺带把这一镜折叠/展开。
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-shot-thumb-btn",
+                    title: `\u770B\u5927\u56FE\uFF1A\u955C ${index + 1}`,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      onView(index + 1, imageUrl);
+                    },
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("img", { className: "cs-shot-thumb", src: imageUrl, alt: "" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-eye", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(GlyphEye, { size: 11 }) })
+                    ]
+                  }
+                )
+              ) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-shot-line", "data-empty": (shot.subtitleText ?? "") === "", children: shot.subtitleText !== "" ? shot.subtitleText : shot.imagePrompt !== "" ? shot.imagePrompt : "\uFF08\u7A7A\u955C\uFF0C\u70B9\u5F00\u586B\u5199\uFF09" }),
               status !== "" && status !== "pending" && // 失败原因可能是一整段（方舟风控拒绝那类），标题行只放"失败"两个字，
               // 全文进 title 与展开后的错误条，否则整行会被一条报错撑爆。
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-tag", "data-tone": tone, title: status === "failed" ? String(shot.error ?? "") : void 0, children: SHOT_LABEL[status] ?? status }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-shot-dur", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-tag", "data-tone": tone, title: status === "failed" ? String(error ?? "") : void 0, children: shotStatusLabel(status, imageUrl != null && imageUrl !== "") }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-shot-dur", children: [
                 shot.duration,
                 "s"
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-iconbtn", style: { transform: open2 ? "rotate(180deg)" : void 0, transition: "transform .16s" }, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconChevronDownOutline14, { size: 14 }) })
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-iconbtn", style: { transform: open2 ? "rotate(180deg)" : void 0, transition: "transform .16s" }, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.IconChevronDownOutline14, { size: 14 }) })
             ]
           }
         ),
-        open2 && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-shot-body", children: [
-          status === "failed" && (shot.error ?? "") !== "" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "cs-shot-err", children: shot.error }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u53F0\u8BCD / \u5B57\u5E55", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+        open2 && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-shot-body", children: [
+          status === "failed" && (error ?? "") !== "" && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-shot-err", children: error }),
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u53F0\u8BCD / \u5B57\u5E55", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
             "textarea",
             {
               className: "cs-in",
@@ -685,7 +747,7 @@ var exports = module.exports;
               onChange: (e) => draft.patchShot(index, "subtitleText", e.target.value)
             }
           ) }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u753B\u9762\u63CF\u8FF0", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u753B\u9762\u63CF\u8FF0", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
             "textarea",
             {
               className: "cs-in",
@@ -696,7 +758,7 @@ var exports = module.exports;
               onChange: (e) => draft.patchShot(index, "imagePrompt", e.target.value)
             }
           ) }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Field, { label: "\u8FD0\u955C / \u52A8\u6548", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u8FD0\u955C / \u52A8\u6548", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
             "textarea",
             {
               className: "cs-in",
@@ -707,9 +769,9 @@ var exports = module.exports;
               onChange: (e) => draft.patchShot(index, "motionPrompt", e.target.value)
             }
           ) }),
-          cast.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-inline", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-label", children: "\u51FA\u573A\u89D2\u8272" }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "cs-chips", children: cast.map((c) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          cast.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-inline", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-label", children: "\u51FA\u573A\u89D2\u8272" }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-chips", children: cast.map((c) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
               "button",
               {
                 type: "button",
@@ -722,10 +784,10 @@ var exports = module.exports;
               c.id ?? c.name
             )) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "cs-shot-foot", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-inline", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-shot-foot", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-inline", children: [
               "\u65F6\u957F",
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 "input",
                 {
                   className: "cs-in cs-in-num",
@@ -739,9 +801,9 @@ var exports = module.exports;
               ),
               "\u79D2"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-inline", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-inline", children: [
               "\u5B57\u53F7",
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 "input",
                 {
                   className: "cs-in cs-in-num",
@@ -754,9 +816,9 @@ var exports = module.exports;
                 }
               )
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-inline", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-inline", children: [
               "\u5B57\u5E55\u8272",
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 "input",
                 {
                   className: "cs-in-color",
@@ -767,8 +829,8 @@ var exports = module.exports;
                 }
               )
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "cs-shot-foot-right", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.Tooltip, { label: "\u5728\u8FD9\u4E00\u955C\u4E4B\u540E\u63D2\u5165\u65B0\u955C", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-shot-foot-right", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.Tooltip, { label: "\u5728\u8FD9\u4E00\u955C\u4E4B\u540E\u63D2\u5165\u65B0\u955C", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 "button",
                 {
                   type: "button",
@@ -776,10 +838,10 @@ var exports = module.exports;
                   disabled,
                   "aria-label": "\u63D2\u5165\u65B0\u955C",
                   onClick: () => draft.insertShotAfter(index),
-                  children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconPlusOutline16, { size: 16 })
+                  children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.IconPlusOutline16, { size: 16 })
                 }
               ) }),
-              /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.Tooltip, { label: "\u5220\u9664\u8FD9\u4E00\u955C", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.Tooltip, { label: "\u5220\u9664\u8FD9\u4E00\u955C", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                 "button",
                 {
                   type: "button",
@@ -787,7 +849,7 @@ var exports = module.exports;
                   disabled,
                   "aria-label": "\u5220\u9664\u8FD9\u4E00\u955C",
                   onClick: onRemove,
-                  children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_dsh_client_ui_primitives3.IconTrashOutline16, { size: 16 })
+                  children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives3.IconTrashOutline16, { size: 16 })
                 }
               ) })
             ] })
@@ -798,7 +860,7 @@ var exports = module.exports;
 
     // src/client/SeriesView.tsx
     var import_dsh_client_ui_primitives4 = require("@deepseek-ai/dsh-client-ui-primitives");
-    var import_jsx_runtime4 = require("react/jsx-runtime");
+    var import_jsx_runtime5 = require("react/jsx-runtime");
     function SeriesView({
       draft,
       episodes,
@@ -808,13 +870,14 @@ var exports = module.exports;
       requestRemoveEpisode,
       requestRemoveCastMember,
       requestRemoveSeries,
-      batch
+      batch,
+      onViewPortrait
     }) {
       const batchRunning = batch !== null && batch.status === "running";
       const byIdx = new Map((batch?.results ?? []).map((r) => [r.idx, r]));
-      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Card, { title: "\u5267\u8BBE\u5B9A", note: "\u8FD9\u4E00\u90E8\u5267\u5171\u7528\u8FD9\u4E00\u4EFD\u8BBE\u5B9A\uFF0C\u6BCF\u4E00\u96C6\u90FD\u6309\u5B83\u6765\u5199", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-grid2", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u5267\u540D", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Card, { title: "\u5267\u8BBE\u5B9A", note: "\u8FD9\u4E00\u90E8\u5267\u5171\u7528\u8FD9\u4E00\u4EFD\u8BBE\u5B9A\uFF0C\u6BCF\u4E00\u96C6\u90FD\u6309\u5B83\u6765\u5199", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-grid2", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Field, { label: "\u5267\u540D", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             "input",
             {
               className: "cs-in",
@@ -824,7 +887,7 @@ var exports = module.exports;
               placeholder: "\u8FD9\u90E8\u5267\u53EB\u4EC0\u4E48"
             }
           ) }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u7EDF\u4E00\u98CE\u683C\u8BCD\uFF08\u62FC\u5728\u6BCF\u5F20\u5206\u955C\u56FE\u63D0\u793A\u8BCD\u6700\u524D\u9762\uFF09", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Field, { label: "\u7EDF\u4E00\u98CE\u683C\u8BCD\uFF08\u62FC\u5728\u6BCF\u5F20\u5206\u955C\u56FE\u63D0\u793A\u8BCD\u6700\u524D\u9762\uFF09", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             "input",
             {
               className: "cs-in",
@@ -834,7 +897,7 @@ var exports = module.exports;
               placeholder: "\u7535\u5F71\u5267\u7167\u5199\u5B9E\u8D28\u611F\uFF0C\u6570\u5B57CG\u7535\u5F71\u5149\u5F71\uFF0C\u7AD6\u6784\u56FE 9:16"
             }
           ) }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Field, { label: "\u5168\u5267\u4E3B\u7EBF\uFF08\u4EBA\u7269\u5173\u7CFB\u3001\u6838\u5FC3\u77DB\u76FE\u3001\u5F80\u4E0B\u80FD\u600E\u4E48\u8D70\uFF09", wide: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Field, { label: "\u5168\u5267\u4E3B\u7EBF\uFF08\u4EBA\u7269\u5173\u7CFB\u3001\u6838\u5FC3\u77DB\u76FE\u3001\u5F80\u4E0B\u80FD\u600E\u4E48\u8D70\uFF09", wide: true, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             "textarea",
             {
               className: "cs-in",
@@ -846,17 +909,29 @@ var exports = module.exports;
             }
           ) })
         ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
           Card,
           {
             title: "\u89D2\u8272\u73ED\u5E95",
             note: draft.cast.length > 0 ? `${draft.cast.length} \u4F4D \xB7 \u5B9A\u5986\u56FE\u5168\u5267\u5171\u7528` : void 0,
-            actions: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "ghost", disabled, icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconPlusOutline16, { size: 14 }), onClick: () => draft.addMember(), children: "\u52A0\u4E00\u4F4D" }),
+            actions: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "ghost", disabled, icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconPlusOutline16, { size: 14 }), onClick: () => draft.addMember(), children: "\u52A0\u4E00\u4F4D" }),
             children: [
-              draft.cast.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u73ED\u5E95\u3002\u5728\u4E0A\u9762\u5199\u4E00\u53E5\u8BDD\u6897\u6982\u751F\u6210\u5267\u8BBE\u5B9A\uFF0C\u6216\u624B\u52A8\u52A0\u4E00\u4F4D\u3002" }),
-              draft.cast.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-char", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-char-face", children: c.refUrl != null && c.refUrl !== "" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("img", { src: c.refUrl, alt: c.name }) : c.name.slice(0, 1) || "?" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              draft.cast.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u73ED\u5E95\u3002\u5728\u4E0A\u9762\u5199\u4E00\u53E5\u8BDD\u6897\u6982\u751F\u6210\u5267\u8BBE\u5B9A\uFF0C\u6216\u624B\u52A8\u52A0\u4E00\u4F4D\u3002" }),
+              draft.cast.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-char", children: [
+                c.refUrl != null && c.refUrl !== "" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-char-face cs-char-face-btn",
+                    title: `\u770B${c.name}\u7684\u5B9A\u5986\u56FE`,
+                    onClick: () => onViewPortrait(c.name, c.refUrl),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("img", { src: c.refUrl, alt: c.name }),
+                      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eye", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(GlyphEye, { size: 14 }) })
+                    ]
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-char-face", children: c.name.slice(0, 1) || "?" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                   "input",
                   {
                     className: "cs-in cs-char-name",
@@ -866,7 +941,7 @@ var exports = module.exports;
                     placeholder: "\u89D2\u8272\u540D"
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                   "input",
                   {
                     className: "cs-in cs-char-look",
@@ -876,8 +951,8 @@ var exports = module.exports;
                     placeholder: "\u5916\u5F62\u63CF\u8FF0\uFF1A\u5E74\u9F84\u3001\u53D1\u578B\u3001\u670D\u88C5\u3001\u6C14\u8D28\u2026"
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-tag", "data-tone": c.refUrl != null && c.refUrl !== "" ? "ok" : void 0, children: c.refUrl != null && c.refUrl !== "" ? "\u5DF2\u5B9A\u5986" : "\u5F85\u5B9A\u5986" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Tooltip, { label: "\u4ECE\u73ED\u5E95\u79FB\u9664", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": c.refUrl != null && c.refUrl !== "" ? "ok" : void 0, children: c.refUrl != null && c.refUrl !== "" ? "\u5DF2\u5B9A\u5986" : "\u5F85\u5B9A\u5986" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.Tooltip, { label: "\u4ECE\u73ED\u5E95\u79FB\u9664", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                   "button",
                   {
                     type: "button",
@@ -885,23 +960,23 @@ var exports = module.exports;
                     disabled,
                     "aria-label": "\u4ECE\u73ED\u5E95\u79FB\u9664",
                     onClick: () => requestRemoveCastMember(i),
-                    children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 })
                   }
                 ) })
               ] }, c.id ?? `new-${i}`)),
-              draft.cast.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-card-note", style: { marginTop: 8 }, children: "\u5B9A\u5986\u56FE\u53EA\u51FA\u4E00\u6B21\uFF0C\u6240\u6709\u5267\u96C6\u5171\u7528\u540C\u4E00\u5F20\u2014\u2014\u8FD9\u662F\u8DE8\u96C6\u4EBA\u7269\u957F\u5F97\u4E00\u6837\u7684\u524D\u63D0\u3002 \u6539\u89D2\u8272\u540D\u6216\u6362\u5916\u5F62\u540E\u9700\u8981\u91CD\u65B0\u751F\u6210\u5B9A\u5986\u56FE\u3002" })
+              draft.cast.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", style: { marginTop: 8 }, children: "\u5B9A\u5986\u56FE\u53EA\u51FA\u4E00\u6B21\uFF0C\u6240\u6709\u5267\u96C6\u5171\u7528\u540C\u4E00\u5F20\u2014\u2014\u8FD9\u662F\u8DE8\u96C6\u4EBA\u7269\u957F\u5F97\u4E00\u6837\u7684\u524D\u63D0\u3002 \u6539\u89D2\u8272\u540D\u6216\u6362\u5916\u5F62\u540E\u9700\u8981\u91CD\u65B0\u751F\u6210\u5B9A\u5986\u56FE\u3002" })
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
           Card,
           {
             title: "\u5267\u96C6",
             note: episodes.length > 0 ? `\u5171 ${episodes.length} \u96C6` : void 0,
-            actions: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "outline", disabled, icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconPlusOutline16, { size: 14 }), onClick: onAddEpisode, children: "\u65B0\u589E\u4E00\u96C6" }),
+            actions: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "outline", disabled, icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconPlusOutline16, { size: 14 }), onClick: onAddEpisode, children: "\u65B0\u589E\u4E00\u96C6" }),
             children: [
-              batch !== null && (batchRunning || batch.status === "failed") && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-batchbar", "data-tone": batch.status === "failed" ? "err" : "run", children: batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 14, className: "cs-spin" }),
+              batch !== null && (batchRunning || batch.status === "failed") && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-batchbar", "data-tone": batch.status === "failed" ? "err" : "run", children: batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 14, className: "cs-spin" }),
                 "\u6B63\u5728\u5199\u7B2C ",
                 batch.currentIdx,
                 " \u96C6\u2026\uFF08",
@@ -909,33 +984,33 @@ var exports = module.exports;
                 "/",
                 batch.total,
                 "\uFF09\u6BCF\u96C6\u7EA6 1~2 \u5206\u949F\uFF0C\u53EF\u5728\u5E95\u680F\u505C\u6B62"
-              ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconWarningOutline16, { size: 14 }),
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconWarningOutline16, { size: 14 }),
                 batch.error ?? "\u6279\u91CF\u5199\u4F5C\u5931\u8D25"
               ] }) }),
-              episodes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u5267\u96C6\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-eplist", children: episodes.map((e) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-eprow", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "cs-eprow-main", onClick: () => onOpenEpisode(e.id), children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-eprow-idx", children: [
+              episodes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u5267\u96C6\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-eplist", children: episodes.map((e) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-eprow", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", className: "cs-eprow-main", onClick: () => onOpenEpisode(e.id), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-eprow-idx", children: [
                     "\u7B2C ",
                     e.idx,
                     " \u96C6"
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-eprow-body", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-eprow-title", children: e.title || `\u7B2C${e.idx}\u96C6` }),
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-eprow-log", children: e.logline || "\u8FD8\u6CA1\u5199\u8FD9\u4E00\u96C6" })
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-eprow-body", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eprow-title", children: e.title || `\u7B2C${e.idx}\u96C6` }),
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eprow-log", children: e.logline || "\u8FD8\u6CA1\u5199\u8FD9\u4E00\u96C6" })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-eprow-meta", children: batchRunning && batch?.currentIdx === e.idx ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 12, className: "cs-spin" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eprow-meta", children: batchRunning && batch?.currentIdx === e.idx ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 12, className: "cs-spin" }),
                     "\u5199\u4F5C\u4E2D"
-                  ] }) : byIdx.get(e.idx)?.ok === false ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-tag", "data-tone": "err", title: byIdx.get(e.idx)?.error ?? "", children: "\u5199\u4F5C\u5931\u8D25" }) : e.shotCount === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "cs-tag", children: "\u672A\u5F00\u5199" }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "cs-tag", "data-tone": e.imageReady >= e.shotCount ? "ok" : void 0, children: [
+                  ] }) : byIdx.get(e.idx)?.ok === false ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": "err", title: byIdx.get(e.idx)?.error ?? "", children: "\u5199\u4F5C\u5931\u8D25" }) : e.shotCount === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", children: "\u672A\u5F00\u5199" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-tag", "data-tone": e.imageReady >= e.shotCount ? "ok" : void 0, children: [
                     e.imageReady,
                     "/",
                     e.shotCount,
                     " \u955C\u51FA\u56FE"
                   ] }) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconChevronRightOutline14, { size: 14 })
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconChevronRightOutline14, { size: 14 })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.Tooltip, { label: "\u5220\u9664\u8FD9\u4E00\u96C6", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.Tooltip, { label: "\u5220\u9664\u8FD9\u4E00\u96C6", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                   "button",
                   {
                     type: "button",
@@ -943,29 +1018,29 @@ var exports = module.exports;
                     disabled,
                     "aria-label": "\u5220\u9664\u8FD9\u4E00\u96C6",
                     onClick: () => requestRemoveEpisode(e),
-                    children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 })
+                    children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 })
                   }
                 ) })
               ] }, e.id)) })
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Card, { title: "\u5371\u9669\u533A", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-danger", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-danger-body", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "cs-danger-title", children: "\u5220\u9664\u6574\u90E8\u5267" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "cs-card-note", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Card, { title: "\u5371\u9669\u533A", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-danger", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-danger-body", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-danger-title", children: "\u5220\u9664\u6574\u90E8\u5267" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-card-note", children: [
               "\u300C",
               draft.title || "\u8FD9\u90E8\u5267",
               "\u300D\u7684\u5168\u90E8\u5267\u96C6\u3001\u73ED\u5E95\u3001\u5206\u955C\u4E0E\u5DF2\u751F\u6210\u7684\u7D20\u6750\u8BB0\u5F55\u90FD\u4F1A\u4E00\u5E76\u5220\u9664\uFF0C\u65E0\u6CD5\u6062\u590D\u3002"
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             import_dsh_client_ui_primitives4.Button,
             {
               variant: "outline",
               className: "cs-btn-danger",
               disabled,
-              icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 }),
+              icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconTrashOutline16, { size: 16 }),
               onClick: requestRemoveSeries,
               children: "\u5220\u9664\u6574\u90E8\u5267"
             }
@@ -977,7 +1052,10 @@ var exports = module.exports;
     // src/client/PreviewPane.tsx
     var React5 = __toESM(require("react"), 1);
     var import_dsh_client_ui_primitives5 = require("@deepseek-ai/dsh-client-ui-primitives");
-    var import_jsx_runtime5 = require("react/jsx-runtime");
+    var import_jsx_runtime6 = require("react/jsx-runtime");
+    var MEDIA_ROUTE = "/comic-studio/media";
+    var mediaUrl = (absPath) => `${MEDIA_ROUTE}?p=${encodeURIComponent(absPath)}`;
+    var playableUrl = (v) => /^(https?:|data:|blob:)/.test(v) ? v : mediaUrl(v);
     var STAGES = [
       { id: "images", label: "\u51FA\u56FE" },
       { id: "videos", label: "\u51FA\u7247" },
@@ -1000,13 +1078,13 @@ var exports = module.exports;
       cancelled: "\u5DF2\u53D6\u6D88",
       failed: "\u5931\u8D25"
     };
-    function PreviewPane({ story, run, api, reload, onCollapse, notify }) {
+    function PreviewPane({ story, run, api, reload, onCollapse, notify, openViewer, viewShot }) {
       const running = run?.status === "running";
       const progress = run?.data !== void 0 ? safeJson(run.data.run?.progress) : null;
       const runShots = run?.data?.shots ?? [];
       const byIdx = /* @__PURE__ */ new Map();
       for (const s of story?.shots ?? []) byIdx.set(s.idx, s);
-      for (const s of runShots) byIdx.set(s.idx, { ...byIdx.get(s.idx), ...s });
+      if (running) for (const s of runShots) byIdx.set(s.idx, { ...byIdx.get(s.idx), ...s });
       const shots = [...byIdx.values()].sort((a, b) => a.idx - b.idx);
       const activeStage = running ? progress?.stage ?? "images" : run?.data?.run?.stage ?? null;
       const activeIndex = activeStage === null ? -1 : STAGES.findIndex((s) => s.id === activeStage);
@@ -1020,77 +1098,119 @@ var exports = module.exports;
       };
       const finished = run !== null && run !== void 0 && !running;
       const deliverables = run?.data?.deliverables ?? [];
+      const imageFailed = (s) => s.status === "failed" && !(s.imageUrl != null && s.imageUrl !== "");
+      const segments = shots.slice(0, -1).map((from, i) => {
+        const to = shots[i + 1];
+        const videoUrl = from.videoUrl;
+        const ready = videoUrl != null && videoUrl !== "";
+        return {
+          no: from.idx,
+          from,
+          to,
+          videoUrl,
+          state: ready ? "ready" : from.status === "failed" && !imageFailed(from) ? "failed" : "pending",
+          error: from.error,
+          shotId: from.id
+        };
+      });
+      const readySegments = segments.filter((g) => g.state === "ready").length;
+      const [copied, setCopied] = React5.useState(false);
       const [retrying, setRetrying] = React5.useState(null);
       const retry = async (shotId) => {
         setRetrying(shotId);
         try {
-          await api.shotRetry({ shotId });
+          const r = await api.shotRetry({ shotId });
           await reload();
-          notify("\u5DF2\u6807\u8BB0\u91CD\u505A\uFF0C\u4E0B\u6B21\u4E00\u952E\u751F\u6210\u65F6\u91CD\u51FA\u8FD9\u4E00\u955C");
+          notify(r.keptImage ? "\u5DF2\u6807\u8BB0\u91CD\u51FA\u89C6\u9891\uFF0C\u8FD9\u4E00\u955C\u7684\u56FE\u4FDD\u7559" : "\u5DF2\u6807\u8BB0\u91CD\u505A\uFF0C\u4E0B\u6B21\u751F\u6210\u65F6\u8FDE\u56FE\u5E26\u7247\u91CD\u51FA\u8FD9\u4E00\u955C");
         } catch (e) {
           notify("\u91CD\u8BD5\u5931\u8D25\uFF1A" + String(e), true);
         } finally {
           setRetrying(null);
         }
       };
-      return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("aside", { className: "cs-aside", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-aside-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-aside-title", children: "\u9884\u89C8\u4E0E\u8FDB\u5EA6" }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives5.Tooltip, { label: "\u6536\u8D77\u9884\u89C8\u680F", side: "bottom", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "cs-iconbtn", onClick: onCollapse, "aria-label": "\u6536\u8D77\u9884\u89C8\u680F", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives5.IconPanelLeftOutline16, { size: 16 }) }) })
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("aside", { className: "cs-aside", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-aside-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-aside-title", children: "\u9884\u89C8\u4E0E\u8FDB\u5EA6" }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.Tooltip, { label: "\u6536\u8D77\u9884\u89C8\u680F", side: "bottom", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "cs-iconbtn", onClick: onCollapse, "aria-label": "\u6536\u8D77\u9884\u89C8\u680F", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconPanelLeftOutline16, { size: 16 }) }) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-aside-scroll", children: [
-          run !== null && run !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("section", { className: "cs-aside-sec", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-runcard", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-runcard-top", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": RUN_TONE[run.status] || void 0, children: RUN_LABEL[run.status] ?? String(run.status ?? "") }),
-              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-grow" }),
-              running && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-card-note", children: "\u6BCF 2 \u79D2\u5237\u65B0" })
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-aside-scroll", children: [
+          run !== null && run !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("section", { className: "cs-aside-sec", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-runcard", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-runcard-top", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-tag", "data-tone": RUN_TONE[run.status] || void 0, children: RUN_LABEL[run.status] ?? String(run.status ?? "") }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-grow" }),
+              running && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-card-note", children: "\u6BCF 2 \u79D2\u5237\u65B0" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-stages", children: STAGES.map((stage, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-stage", "data-state": stageState(i), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-stage-dot" }),
-              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-stage-label", children: stage.label })
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-stages", children: STAGES.map((stage, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-stage", "data-state": stageState(i), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-stage-dot" }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-stage-label", children: stage.label })
             ] }, stage.id)) }),
-            run.status === "failed" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-runcard-msg", style: { color: "var(--dsw-alias-state-error-primary)" }, children: String(run.data?.run?.error ?? "\u672A\u77E5\u539F\u56E0") }),
-            run.status === "paused" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-runcard-msg", children: "\u5DF2\u505C\u5728\u5206\u955C\u8FB9\u754C\uFF0C\u70B9\u5E95\u90E8\u300C\u7EE7\u7EED\u751F\u6210\u300D\u53EF\u4ECE\u65AD\u70B9\u63A5\u7740\u8DD1\uFF0C\u5DF2\u5B8C\u6210\u7684\u5206\u955C\u4F1A\u81EA\u52A8\u8DF3\u8FC7\u3002" })
+            run.status === "failed" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-runcard-msg", style: { color: "var(--dsw-alias-state-error-primary)" }, children: String(run.data?.run?.error ?? "\u672A\u77E5\u539F\u56E0") }),
+            run.status === "paused" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-runcard-msg", children: "\u5DF2\u505C\u5728\u5206\u955C\u8FB9\u754C\uFF0C\u70B9\u5E95\u90E8\u300C\u7EE7\u7EED\u751F\u6210\u300D\u53EF\u4ECE\u65AD\u70B9\u63A5\u7740\u8DD1\uFF0C\u5DF2\u5B8C\u6210\u7684\u5206\u955C\u4F1A\u81EA\u52A8\u8DF3\u8FC7\u3002" })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "cs-aside-sec", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-aside-sec-title", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "cs-aside-sec", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-aside-sec-title", children: [
               "\u5206\u955C\u753B\u9762",
-              shots.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-grow" }),
-              shots.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { style: { fontWeight: 400 }, children: [
+              shots.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-grow" }),
+              shots.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { style: { fontWeight: 400 }, children: [
                 shots.filter((s) => s.imageUrl != null && s.imageUrl !== "").length,
                 "/",
                 shots.length
               ] })
             ] }),
-            shots.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-empty", children: [
+            shots.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-empty", children: [
               "\u9009\u4E00\u96C6\u5E76\u751F\u6210\u5267\u672C\u540E",
-              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("br", {}),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("br", {}),
               "\u8FD9\u91CC\u4F1A\u9010\u5F20\u51FA\u73B0\u5206\u955C\u753B\u9762"
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-cells", children: shots.map((s) => {
-              const failed = s.status === "failed";
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-cells", children: shots.map((s) => {
+              const failed = imageFailed(s);
               const has = s.imageUrl != null && s.imageUrl !== "";
-              return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+              const hasVideo = s.videoUrl != null && s.videoUrl !== "";
+              const queued = !has && !failed && (s.retryCount ?? 0) > 0;
+              return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
                 "div",
                 {
                   className: "cs-cell",
-                  "data-tone": failed ? "err" : void 0,
+                  "data-video": hasVideo || void 0,
+                  "data-tone": failed ? "err" : queued ? "warn" : void 0,
                   title: failed ? String(s.error ?? "\u5931\u8D25") : s.subtitleText ?? "",
                   children: [
-                    has ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("img", { src: s.imageUrl, alt: `\u955C${s.idx}`, loading: "lazy" }) : null,
-                    !has && (running ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-skel" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-empty", children: "\u5F85\u751F\u6210" })),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-idx", children: s.idx }),
-                    has && !failed && (s.subtitleText ?? "") !== "" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-cell-foot", children: s.subtitleText }),
-                    failed && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                    has ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "cs-cell-open",
+                        title: `\u770B\u5927\u56FE\uFF1A\u955C ${s.idx}`,
+                        onClick: () => viewShot(s.idx, s.imageUrl),
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("img", { src: s.imageUrl, alt: `\u955C${s.idx}`, loading: "lazy" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-eye", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(GlyphEye, { size: 18 }) })
+                        ]
+                      }
+                    ) : null,
+                    hasVideo && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "cs-cell-play",
+                        title: `\u64AD\u653E\u7B2C ${s.idx} \u955C\u7684\u89C6\u9891\u6BB5`,
+                        onClick: () => openViewer([{ kind: "video", src: playableUrl(s.videoUrl), title: `\u7B2C ${s.idx} \u6BB5\uFF08\u955C${s.idx} \u2192 \u955C${s.idx + 1}\uFF09`, caption: s.subtitleText }]),
+                        children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconPlayOutline16, { size: 18 })
+                      }
+                    ),
+                    !has && (running ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-cell-skel" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-cell-empty", "data-tone": queued ? "warn" : void 0, children: queued ? "\u5DF2\u6807\u8BB0\u91CD\u505A" : "\u5F85\u751F\u6210" })),
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-cell-idx", children: s.idx }),
+                    has && !failed && (s.subtitleText ?? "") !== "" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-cell-foot", children: s.subtitleText }),
+                    failed && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
                       "button",
                       {
                         type: "button",
                         className: "cs-cell-retry",
                         disabled: retrying === s.id,
-                        title: "\u6E05\u7A7A\u8FD9\u4E00\u955C\u5DF2\u751F\u6210\u7684\u56FE\u548C\u89C6\u9891\uFF0C\u4E0B\u6B21\u300C\u4E00\u952E\u751F\u6210\u300D\u65F6\u91CD\u505A",
+                        title: "\u8FD9\u4E00\u955C\u7684\u56FE\u6CA1\u51FA\u6765\uFF0C\u4E0B\u6B21\u300C\u751F\u6210\u672C\u96C6\u300D\u65F6\u91CD\u51FA",
                         onClick: () => {
                           void retry(s.id);
                         },
-                        children: retrying === s.id ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives5.IconRefreshOutline14, { size: 11, className: "cs-spin" }) : "\u91CD\u8BD5"
+                        children: retrying === s.id ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconRefreshOutline14, { size: 11, className: "cs-spin" }) : "\u91CD\u51FA\u8FD9\u5F20\u56FE"
                       }
                     )
                   ]
@@ -1099,26 +1219,137 @@ var exports = module.exports;
               );
             }) })
           ] }),
-          finished && deliverables.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "cs-aside-sec", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-aside-sec-title", children: "\u4EA4\u4ED8\u7269" }),
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-deliver", children: [
-              deliverables.map((d) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-row", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-deliver-body", children: [
-                d.kind === "draft" && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-k", children: "\u526A\u6620\u8349\u7A3F" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("a", { className: "cs-deliver-v cs-link", href: d.value, target: "_blank", rel: "noreferrer", children: d.value }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", style: { marginTop: 4 }, children: "\u7C98\u8D34\u8FDB\u300C\u526A\u6620\u5C0F\u52A9\u624B\u300D\u5BFC\u5165\u3002" })
+          segments.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "cs-aside-sec", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-aside-sec-title", children: [
+              "\u89C6\u9891\u6BB5",
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-grow" }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { style: { fontWeight: 400 }, children: [
+                readySegments,
+                "/",
+                segments.length
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-segs", children: segments.map((g) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-seg-row", "data-tone": g.state === "failed" ? "err" : g.state === "ready" ? "ok" : void 0, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "cs-seg-pair", children: [
+                g.from.imageUrl ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-seg-thumb",
+                    title: `\u770B\u5927\u56FE\uFF1A\u955C ${g.no}\uFF08\u9996\u5E27\uFF09`,
+                    onClick: () => viewShot(g.no, g.from.imageUrl),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("img", { src: g.from.imageUrl, alt: "" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-eye", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(GlyphEye, { size: 11 }) })
+                    ]
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("i", {}),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-seg-arrow", children: "\u2192" }),
+                g.to.imageUrl ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "cs-seg-thumb",
+                    title: `\u770B\u5927\u56FE\uFF1A\u955C ${g.no + 1}\uFF08\u5C3E\u5E27\uFF09`,
+                    onClick: () => viewShot(g.no + 1, g.to.imageUrl),
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("img", { src: g.to.imageUrl, alt: "" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-eye", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(GlyphEye, { size: 11 }) })
+                    ]
+                  }
+                ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("i", {})
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "cs-seg-body", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "cs-seg-label", children: [
+                  "\u7B2C ",
+                  g.no,
+                  " \u6BB5"
                 ] }),
-                d.kind === "mp4" && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-k", children: "\u6210\u7247 MP4" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-v", children: d.value }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", style: { marginTop: 4 }, children: "\u672C\u673A\u6587\u4EF6\uFF0C\u53EF\u7528 QuickTime \u6253\u5F00\u3002" })
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "cs-seg-sub", children: [
+                  "\u955C",
+                  g.no,
+                  " \u2192 \u955C",
+                  g.no + 1
+                ] })
+              ] }),
+              g.state === "ready" && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-seg-btn",
+                  title: `\u64AD\u653E\u7B2C ${g.no} \u6BB5`,
+                  onClick: () => openViewer([{ kind: "video", src: playableUrl(g.videoUrl), title: `\u7B2C ${g.no} \u6BB5\uFF08\u955C${g.no} \u2192 \u955C${g.no + 1}\uFF09` }]),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconPlayOutline16, { size: 14 }),
+                    "\u64AD\u653E"
+                  ]
+                }
+              ),
+              g.state === "failed" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-seg-btn cs-seg-btn-err",
+                  disabled: retrying === g.shotId,
+                  title: String(g.error ?? "\u51FA\u7247\u5931\u8D25") + "\n\u91CD\u51FA\u8FD9\u4E00\u6BB5\u7684\u89C6\u9891\uFF0C\u4E24\u7AEF\u7684\u56FE\u90FD\u4FDD\u7559",
+                  onClick: () => {
+                    void retry(g.shotId);
+                  },
+                  children: retrying === g.shotId ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconRefreshOutline14, { size: 12, className: "cs-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconRefreshOutline14, { size: 12 }),
+                    "\u91CD\u51FA"
+                  ] })
+                }
+              ),
+              g.state === "pending" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "cs-tag", children: "\u5F85\u51FA\u7247" })
+            ] }, g.shotId ?? g.no)) })
+          ] }),
+          finished && deliverables.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "cs-aside-sec", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-aside-sec-title", children: "\u4EA4\u4ED8\u7269" }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-deliver", children: [
+              deliverables.map((d) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-deliver-row", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-deliver-body", children: [
+                d.kind === "draft" && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-deliver-k", children: "\u526A\u6620\u8349\u7A3F" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { className: "cs-deliver-v cs-link", href: d.value, target: "_blank", rel: "noreferrer", children: d.value }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-card-note", style: { marginTop: 4 }, children: "\u7C98\u8D34\u8FDB\u300C\u526A\u6620\u5C0F\u52A9\u624B\u300D\u5BFC\u5165\u3002" })
                 ] }),
-                d.kind === "bgm" && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-deliver-k", children: "\u80CC\u666F\u97F3\u4E50" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("a", { className: "cs-deliver-v cs-link", href: d.value, target: "_blank", rel: "noreferrer", children: "\u76F4\u94FE" })
+                d.kind === "mp4" && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-deliver-k", children: "\u6210\u7247 MP4" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("video", { className: "cs-deliver-video", src: mediaUrl(d.value), controls: true, preload: "metadata" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "cs-deliver-actions", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                      import_dsh_client_ui_primitives5.Button,
+                      {
+                        size: "sm",
+                        variant: "outline",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconPlayOutline16, { size: 14 }),
+                        onClick: () => openViewer([{ kind: "video", src: mediaUrl(d.value), title: "\u6210\u7247 MP4", caption: d.value }]),
+                        children: "\u653E\u5927\u770B"
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                      import_dsh_client_ui_primitives5.Button,
+                      {
+                        size: "sm",
+                        variant: "ghost",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_dsh_client_ui_primitives5.IconCopyOutline16, { size: 14 }),
+                        onClick: () => {
+                          void (0, import_dsh_client_ui_primitives5.writeClipboard)(d.value);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 1500);
+                        },
+                        children: copied ? "\u5DF2\u590D\u5236" : "\u590D\u5236\u8DEF\u5F84"
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-deliver-v", children: d.value })
+                ] }),
+                d.kind === "bgm" && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-deliver-k", children: "\u80CC\u666F\u97F3\u4E50" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { className: "cs-deliver-v cs-link", href: d.value, target: "_blank", rel: "noreferrer", children: "\u76F4\u94FE" })
                 ] })
               ] }) }, d.id)),
-              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", children: "\u8349\u7A3F\u5BFC\u5165\u526A\u6620\u540E\u82E5 BGM \u635F\u574F\uFF0C\u5E73\u53F0\u5DF2\u81EA\u52A8\u6267\u884C\u672C\u5730\u8986\u76D6\u4FEE\u590D\uFF08\u8349\u7A3F\u76EE\u5F55\u5B58\u5728\u65F6\uFF09\u3002" })
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "cs-card-note", children: "\u8349\u7A3F\u5BFC\u5165\u526A\u6620\u540E\u82E5 BGM \u635F\u574F\uFF0C\u5E73\u53F0\u5DF2\u81EA\u52A8\u6267\u884C\u672C\u5730\u8986\u76D6\u4FEE\u590D\uFF08\u8349\u7A3F\u76EE\u5F55\u5B58\u5728\u65F6\uFF09\u3002" })
             ] })
           ] })
         ] })
@@ -1135,27 +1366,6 @@ var exports = module.exports;
 
     // src/client/ModeSwitch.tsx
     var React6 = __toESM(require("react"), 1);
-
-    // src/client/icons.tsx
-    var import_jsx_runtime6 = require("react/jsx-runtime");
-    function GlyphChat({ size = 15, className }) {
-      return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", className, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-        "path",
-        {
-          d: "M8 2.4c3.2 0 5.6 2 5.6 4.7 0 2.7-2.4 4.7-5.6 4.7-.53 0-1.05-.05-1.53-.15l-2.4 1.3a.4.4 0 0 1-.59-.42l.33-1.86C2.99 9.85 2.4 8.6 2.4 7.1 2.4 4.4 4.8 2.4 8 2.4Z",
-          stroke: "currentColor",
-          strokeWidth: "1.3",
-          strokeLinejoin: "round"
-        }
-      ) });
-    }
-    function GlyphClapper({ size = 15, className }) {
-      return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", className, "aria-hidden": "true", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: "1.6", y: "6.1", width: "12.8", height: "7.6", rx: "1.6", stroke: "currentColor", strokeWidth: "1.3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: "1.6", y: "2.6", width: "12.8", height: "3.5", rx: "1", stroke: "currentColor", strokeWidth: "1.3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "m5.6 2.6-1.6 3.5M9.9 2.6 8.3 6.1", stroke: "currentColor", strokeWidth: "1.2", strokeLinecap: "round" })
-      ] });
-    }
 
     // src/client/studioMode.ts
     var KEY = "dsh-comic-studio.open";
@@ -1321,8 +1531,75 @@ var exports = module.exports;
       );
     }
 
-    // src/client/seriesDraft.ts
+    // src/client/MediaViewer.tsx
     var React8 = __toESM(require("react"), 1);
+    var import_dsh_client_ui_primitives7 = require("@deepseek-ai/dsh-client-ui-primitives");
+    var import_jsx_runtime9 = require("react/jsx-runtime");
+    function MediaViewer({ request, onClose, onIndex }) {
+      const total = request?.items.length ?? 0;
+      const index = request?.index ?? 0;
+      const item = request?.items[index];
+      React8.useEffect(() => {
+        if (request === null || total <= 1) return;
+        const onKey = (e) => {
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            onIndex((index - 1 + total) % total);
+          }
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            onIndex((index + 1) % total);
+          }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+      }, [request, index, total, onIndex]);
+      if (request === null || item === void 0) return null;
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        import_dsh_client_ui_primitives7.Modal,
+        {
+          open: true,
+          onClose,
+          title: item.title,
+          closeLabel: "\u5173\u95ED",
+          className: "cs-viewer-dialog",
+          footer: total > 1 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-viewer-nav", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "cs-iconbtn",
+                "aria-label": "\u4E0A\u4E00\u5F20",
+                onClick: () => onIndex((index - 1 + total) % total),
+                children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconChevronLeftOutline14, { size: 16 })
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "cs-viewer-count", children: [
+              index + 1,
+              " / ",
+              total
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "cs-iconbtn",
+                "aria-label": "\u4E0B\u4E00\u5F20",
+                onClick: () => onIndex((index + 1) % total),
+                children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconChevronRightOutline14, { size: 16 })
+              }
+            )
+          ] }) : void 0,
+          children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-viewer", children: [
+            item.kind === "video" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("video", { src: item.src, controls: true, autoPlay: true, preload: "metadata" }, item.src) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: item.src, alt: item.title }, item.src),
+            item.caption !== void 0 && item.caption !== "" && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-viewer-caption", children: item.caption })
+          ] })
+        }
+      );
+    }
+
+    // src/client/seriesDraft.ts
+    var React9 = __toESM(require("react"), 1);
     function seedOf2(series) {
       return [
         series?.project?.id ?? "",
@@ -1344,12 +1621,12 @@ var exports = module.exports;
     }
     function useSeriesDraft(series) {
       const key = seedOf2(series);
-      const [seed, setSeed] = React8.useState(key);
-      const [title, setTitle] = React8.useState(series?.project?.title ?? "");
-      const [synopsis, setSynopsis] = React8.useState(series?.project?.synopsis ?? "");
-      const [stylePrefix, setStylePrefix] = React8.useState(series?.project?.stylePrefix ?? "");
-      const [cast, setCast] = React8.useState(() => normalizeCast(series));
-      const [baseline, setBaseline] = React8.useState(() => fingerprint2(series?.project?.title ?? "", series?.project?.synopsis ?? "", series?.project?.stylePrefix ?? "", normalizeCast(series)));
+      const [seed, setSeed] = React9.useState(key);
+      const [title, setTitle] = React9.useState(series?.project?.title ?? "");
+      const [synopsis, setSynopsis] = React9.useState(series?.project?.synopsis ?? "");
+      const [stylePrefix, setStylePrefix] = React9.useState(series?.project?.stylePrefix ?? "");
+      const [cast, setCast] = React9.useState(() => normalizeCast(series));
+      const [baseline, setBaseline] = React9.useState(() => fingerprint2(series?.project?.title ?? "", series?.project?.synopsis ?? "", series?.project?.stylePrefix ?? "", normalizeCast(series)));
       if (seed !== key) {
         const nextCast = normalizeCast(series);
         setSeed(key);
@@ -1402,42 +1679,46 @@ var exports = module.exports;
     }
 
     // src/client/StudioView.tsx
-    var import_jsx_runtime9 = require("react/jsx-runtime");
+    var import_jsx_runtime10 = require("react/jsx-runtime");
     var ASIDE_WIDTH = "352px";
     function StudioView({ api }) {
-      const [projects, setProjects] = React9.useState([]);
-      const [projectId, setProjectId] = React9.useState(null);
-      const [episodeId, setEpisodeId] = React9.useState(null);
-      const [sentence, setSentence] = React9.useState("");
-      const [genBusy, setGenBusy] = React9.useState(false);
-      const [saveBusy, setSaveBusy] = React9.useState(false);
-      const [series, setSeries] = React9.useState(null);
-      const [story, setStory] = React9.useState(null);
-      const [run, setRun] = React9.useState(null);
-      const [log, setLog] = React9.useState("");
-      const [asideOpen, setAsideOpen] = React9.useState(true);
-      const [confirm, setConfirm] = React9.useState(null);
-      const [batchOpen, setBatchOpen] = React9.useState(false);
-      const [batch, setBatch] = React9.useState(null);
+      const [projects, setProjects] = React10.useState([]);
+      const [projectId, setProjectId] = React10.useState(null);
+      const [episodeId, setEpisodeId] = React10.useState(null);
+      const [sentence, setSentence] = React10.useState("");
+      const [genBusy, setGenBusy] = React10.useState(false);
+      const [saveBusy, setSaveBusy] = React10.useState(false);
+      const [series, setSeries] = React10.useState(null);
+      const [story, setStory] = React10.useState(null);
+      const [run, setRun] = React10.useState(null);
+      const [log, setLog] = React10.useState("");
+      const [asideOpen, setAsideOpen] = React10.useState(true);
+      const [confirm, setConfirm] = React10.useState(null);
+      const [batchOpen, setBatchOpen] = React10.useState(false);
+      const [batch, setBatch] = React10.useState(null);
+      const [viewer, setViewer] = React10.useState(null);
+      const openViewer = React10.useCallback((items, index = 0) => {
+        if (items.length > 0) setViewer({ items, index });
+      }, []);
       const { notify, node: toastNode } = useToast();
       const seriesDraft = useSeriesDraft(series);
       const draft = useScriptDraft(story);
-      const refreshProjects = React9.useCallback(async () => {
+      const refreshProjects = React10.useCallback(async () => {
         try {
           setProjects(await api.projectList());
         } catch (e) {
           notify("\u9879\u76EE\u5217\u8868\u52A0\u8F7D\u5931\u8D25\uFF1A" + String(e), true);
         }
       }, [api, notify]);
-      React9.useEffect(() => {
+      React10.useEffect(() => {
         void refreshProjects();
       }, [refreshProjects]);
-      const [env, setEnv] = React9.useState(null);
-      React9.useEffect(() => {
+      const [env, setEnv] = React10.useState(null);
+      React10.useEffect(() => {
         void api.envStatus().then(setEnv).catch(() => setEnv({ arkKey: true, ffmpeg: true }));
       }, [api]);
-      const seriesSeq = React9.useRef(0);
-      const loadSeries = React9.useCallback(async (pid) => {
+      const seriesSeq = React10.useRef(0);
+      const loadSeries = React10.useCallback(async (pid) => {
         const seq = ++seriesSeq.current;
         try {
           const data = await api.projectGet({ id: pid });
@@ -1447,7 +1728,7 @@ var exports = module.exports;
           notify("\u5267\u8BBE\u5B9A\u52A0\u8F7D\u5931\u8D25\uFF1A" + String(e), true);
         }
       }, [api, notify]);
-      React9.useEffect(() => {
+      React10.useEffect(() => {
         if (projectId === null) {
           setBatch(null);
           return;
@@ -1463,7 +1744,7 @@ var exports = module.exports;
         };
       }, [api, projectId]);
       const batchRunning = batch !== null && batch.status === "running";
-      React9.useEffect(() => {
+      React10.useEffect(() => {
         if (!batchRunning || projectId === null) return;
         let lastDone = batch?.done ?? 0;
         const t = setInterval(async () => {
@@ -1494,8 +1775,8 @@ var exports = module.exports;
         }, 2500);
         return () => clearInterval(t);
       }, [batchRunning, projectId, api, loadSeries, refreshProjects, notify]);
-      const loadSeq = React9.useRef(0);
-      const loadEpisode = React9.useCallback(async (epId, keepRun = false) => {
+      const loadSeq = React10.useRef(0);
+      const loadEpisode = React10.useCallback(async (epId, keepRun = false) => {
         const seq = ++loadSeq.current;
         const data = await api.episodeStoryboardGet({ episodeId: epId });
         if (seq !== loadSeq.current) return;
@@ -1514,7 +1795,7 @@ var exports = module.exports;
         }).catch(() => {
         });
       }, [api]);
-      React9.useEffect(() => {
+      React10.useEffect(() => {
         if (!run || run.status !== "running") return;
         const MAX_CONSECUTIVE_ERRORS = 5;
         let errors = 0;
@@ -1547,11 +1828,29 @@ var exports = module.exports;
       const seriesReady = series !== null && series.project?.id === projectId;
       const storyReady = story !== null && story.episode?.id === episodeId;
       const cast = seriesReady ? series.characters : storyReady ? story.characters : [];
+      const shotImages = React10.useMemo(() => {
+        return (storyReady ? story.shots : []).filter((s) => s.imageUrl != null && s.imageUrl !== "").map((s) => ({ kind: "image", src: s.imageUrl, title: `\u955C ${s.idx}`, caption: s.subtitleText }));
+      }, [storyReady, story]);
+      const viewShot = React10.useCallback((idx, fallbackSrc) => {
+        const at = shotImages.findIndex((it) => it.title === `\u955C ${idx}`);
+        if (at >= 0) {
+          openViewer(shotImages, at);
+          return;
+        }
+        if (fallbackSrc !== void 0) openViewer([{ kind: "image", src: fallbackSrc, title: `\u955C ${idx}` }], 0);
+      }, [shotImages, openViewer]);
+      const liveById = React10.useMemo(() => {
+        const m = /* @__PURE__ */ new Map();
+        for (const s of storyReady ? story.shots : []) {
+          m.set(s.id, { status: s.status, error: s.error, imageUrl: s.imageUrl, videoUrl: s.videoUrl });
+        }
+        return m;
+      }, [storyReady, story]);
       const stylePrefix = seriesReady ? series.project.stylePrefix : storyReady ? story.project.stylePrefix : "";
       const seriesEpisodes = seriesReady ? series.episodes : [];
       const selectedProject = projects.find((p) => p.id === projectId) ?? null;
       const selectedEpisode = (selectedProject?.episodes ?? []).find((e) => e.id === episodeId) ?? null;
-      const openProject = React9.useCallback((pid) => {
+      const openProject = React10.useCallback((pid) => {
         setProjectId(pid);
         setEpisodeId(null);
         setStory(null);
@@ -1560,7 +1859,7 @@ var exports = module.exports;
         setSentence("");
         void loadSeries(pid);
       }, [loadSeries]);
-      const openEpisode = React9.useCallback((pid, epId) => {
+      const openEpisode = React10.useCallback((pid, epId) => {
         setProjectId(pid);
         setEpisodeId(epId);
         setLog("");
@@ -1568,7 +1867,7 @@ var exports = module.exports;
         void loadEpisode(epId);
         if (series?.project?.id !== pid) void loadSeries(pid);
       }, [loadEpisode, loadSeries, series]);
-      const doGenerateBible = React9.useCallback(async () => {
+      const doGenerateBible = React10.useCallback(async () => {
         if (projectId === null) return;
         const text = sentence.trim();
         if (text === "") {
@@ -1612,7 +1911,7 @@ var exports = module.exports;
           onConfirm: doGenerateBible
         });
       };
-      const doSaveSeries = React9.useCallback(async () => {
+      const doSaveSeries = React10.useCallback(async () => {
         if (projectId === null || saveBusy || !seriesReady) return;
         const bad = seriesDraft.validate();
         if (bad !== null) {
@@ -1656,7 +1955,7 @@ var exports = module.exports;
           notify("\u505C\u6B62\u5931\u8D25\uFF1A" + String(e), true);
         }
       };
-      const doGenerateEpisode = React9.useCallback(async () => {
+      const doGenerateEpisode = React10.useCallback(async () => {
         if (episodeId === null) return;
         setGenBusy(true);
         setLog(seriesDraft.cast.length === 0 ? "\u6B63\u5728\u7ACB\u9879\u5E76\u5199\u7B2C 1 \u96C6\uFF0C\u7EA6 1~3 \u5206\u949F\u2026" : "\u6B63\u5728\u5199\u672C\u96C6\u5267\u672C\uFF0C\u7EA6 1~2 \u5206\u949F\u2026");
@@ -1695,7 +1994,7 @@ var exports = module.exports;
           onConfirm: doGenerateEpisode
         });
       };
-      const doSaveEpisode = React9.useCallback(async () => {
+      const doSaveEpisode = React10.useCallback(async () => {
         if (episodeId === null || saveBusy || !storyReady) return;
         const bad = draft.validate();
         if (bad !== null) {
@@ -1717,7 +2016,7 @@ var exports = module.exports;
           setSaveBusy(false);
         }
       }, [api, episodeId, draft, storyReady, saveBusy, loadEpisode, refreshProjects, notify]);
-      const saveRef = React9.useRef(() => {
+      const saveRef = React10.useRef(() => {
       });
       saveRef.current = () => {
         if (locked) return;
@@ -1725,7 +2024,7 @@ var exports = module.exports;
           if (draft.dirty) void doSaveEpisode();
         } else if (seriesDraft.dirty) void doSaveSeries();
       };
-      React9.useEffect(() => {
+      React10.useEffect(() => {
         const onKey = (e) => {
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
             e.preventDefault();
@@ -1772,7 +2071,7 @@ var exports = module.exports;
           notify("\u7EE7\u7EED\u5931\u8D25\uFF1A" + String(e), true);
         }
       };
-      const addEpisode = React9.useCallback(async (pid) => {
+      const addEpisode = React10.useCallback(async (pid) => {
         try {
           const ep = await api.episodeCreate({ projectId: pid });
           await refreshProjects();
@@ -1860,16 +2159,16 @@ var exports = module.exports;
         });
       };
       if (env !== null && !env.arkKey) {
-        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-root", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(StudioTopBar, { crumbs: null, asideOpen: false, onToggleAside: null, onOpenProject: null }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { flex: 1, display: "grid", placeItems: "center", padding: 40 }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-alert", style: { maxWidth: 560 }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconWarningOutline16, { size: 16 }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { fontWeight: 600, marginBottom: 4 }, children: "\u7F3A\u5C11 ARK_API_KEY" }),
+        return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-root", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(StudioTopBar, { crumbs: null, asideOpen: false, onToggleAside: null, onOpenProject: null }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { style: { flex: 1, display: "grid", placeItems: "center", padding: 40 }, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-alert", style: { maxWidth: 560 }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconWarningOutline16, { size: 16 }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { style: { fontWeight: 600, marginBottom: 4 }, children: "\u7F3A\u5C11 ARK_API_KEY" }),
               "\u8BF7\u5728 ",
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-code", children: "/Users/jerry/Desktop/product/duanju-dreamfactory/.env" }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-code", children: "/Users/jerry/Desktop/product/duanju-dreamfactory/.env" }),
               " \u91CC\u914D\u7F6E\u706B\u5C71\u65B9\u821F\u5BC6\u94A5\uFF0C \u7136\u540E\u91CD\u542F ",
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-code", children: "npm run web" }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-code", children: "npm run web" }),
               "\u3002"
             ] })
           ] }) })
@@ -1877,8 +2176,8 @@ var exports = module.exports;
       }
       const inEpisode = episodeId !== null;
       const inProject = projectId !== null;
-      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-root", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-root", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           StudioTopBar,
           {
             crumbs: selectedProject === null ? null : {
@@ -1890,14 +2189,14 @@ var exports = module.exports;
             onOpenProject: inEpisode && projectId !== null ? () => openProject(projectId) : null
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
           "div",
           {
             className: "cs-body",
             "data-aside": asideOpen ? "open" : "closed",
             style: { ["--cs-aside"]: asideOpen ? ASIDE_WIDTH : "0px" },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                 ProjectRail,
                 {
                   api,
@@ -1922,14 +2221,14 @@ var exports = module.exports;
                   }
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("main", { className: "cs-main", children: !inProject ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-hero", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-hero-mark", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(GlyphClapper, { size: 26 }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h1", { className: "cs-hero-title", children: "\u4E00\u90E8\u5267\uFF0C\u5F88\u591A\u96C6" }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { className: "cs-hero-sub", children: "\u5DE6\u8FB9\u9009\u4E00\u90E8\u5267\uFF0C\u6216\u65B0\u5EFA\u4E00\u4E2A\u9879\u76EE\u3002\u4E00\u53E5\u8BDD\u7ACB\u9879\uFF0C\u5DE5\u573A\u4F1A\u5B9A\u4E0B\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u89D2\u8272\u73ED\u5E95\uFF1B \u4E4B\u540E\u6BCF\u52A0\u4E00\u96C6\uFF0C\u90FD\u4F1A\u63A5\u7740\u524D\u9762\u7684\u5267\u60C5\u5F80\u4E0B\u5199\uFF0C\u4EBA\u7269\u548C\u753B\u98CE\u5168\u5267\u7EDF\u4E00\u3002" })
-              ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-scroll", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-canvas", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-composer", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("main", { className: "cs-main", children: !inProject ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-hero", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-hero-mark", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(GlyphClapper, { size: 26 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h1", { className: "cs-hero-title", children: "\u4E00\u90E8\u5267\uFF0C\u5F88\u591A\u96C6" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { className: "cs-hero-sub", children: "\u5DE6\u8FB9\u9009\u4E00\u90E8\u5267\uFF0C\u6216\u65B0\u5EFA\u4E00\u4E2A\u9879\u76EE\u3002\u4E00\u53E5\u8BDD\u7ACB\u9879\uFF0C\u5DE5\u573A\u4F1A\u5B9A\u4E0B\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u89D2\u8272\u73ED\u5E95\uFF1B \u4E4B\u540E\u6BCF\u52A0\u4E00\u96C6\uFF0C\u90FD\u4F1A\u63A5\u7740\u524D\u9762\u7684\u5267\u60C5\u5F80\u4E0B\u5199\uFF0C\u4EBA\u7269\u548C\u753B\u98CE\u5168\u5267\u7EDF\u4E00\u3002" })
+              ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-scroll", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-canvas", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-composer", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                       "input",
                       {
                         value: sentence,
@@ -1943,35 +2242,37 @@ var exports = module.exports;
                         }
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                      import_dsh_client_ui_primitives7.Button,
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      import_dsh_client_ui_primitives8.Button,
                       {
                         variant: "primary",
                         disabled: locked || !inEpisode && sentence.trim() === "",
                         onClick: inEpisode ? requestGenerateEpisode : requestGenerateBible,
-                        icon: genBusy ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconLoadingOutline16, { size: 16, className: "cs-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconSparkle16, { size: 16 }),
+                        icon: genBusy ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconLoadingOutline16, { size: 16, className: "cs-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconSparkle16, { size: 16 }),
                         children: genBusy ? "\u751F\u6210\u4E2D" : inEpisode ? draft.shots.length > 0 ? "\u91CD\u5199\u672C\u96C6" : "\u751F\u6210\u672C\u96C6\u5267\u672C" : seriesDraft.cast.length > 0 ? "\u91CD\u65B0\u7ACB\u9879" : "\u751F\u6210\u5267\u8BBE\u5B9A"
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-composer-hint", children: inEpisode ? draft.shots.length > 0 ? "\u91CD\u5199\u4F1A\u8986\u76D6\u8FD9\u4E00\u96C6\u7684\u5206\u955C\uFF1B\u5267\u8BBE\u5B9A\u4E0E\u73ED\u5E95\u4E0D\u53D7\u5F71\u54CD\u3002" : "\u4F1A\u5E26\u7740\u5267\u8BBE\u5B9A\u4E0E\u524D\u9762\u5404\u96C6\u7684\u5267\u60C5\u6765\u5199\uFF0C\u4EBA\u7269\u53EA\u4ECE\u73ED\u5E95\u91CC\u6311\u3002" : seriesDraft.cast.length > 0 ? "\u91CD\u65B0\u7ACB\u9879\u4F1A\u8986\u76D6\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u98CE\u683C\u8BCD\uFF0C\u5E76\u6309\u540D\u5B57\u5BF9\u9F50\u73ED\u5E95\u3002" : "\u5148\u7ACB\u9879\uFF1A\u5B9A\u4E0B\u5267\u540D\u3001\u5168\u5267\u4E3B\u7EBF\u3001\u7EDF\u4E00\u98CE\u683C\u8BCD\u548C\u89D2\u8272\u73ED\u5E95\uFF0C\u4E4B\u540E\u6BCF\u4E00\u96C6\u90FD\u6309\u5B83\u6765\u5199\u3002" }),
-                  inEpisode ? storyReady ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-composer-hint", children: inEpisode ? draft.shots.length > 0 ? "\u91CD\u5199\u4F1A\u8986\u76D6\u8FD9\u4E00\u96C6\u7684\u5206\u955C\uFF1B\u5267\u8BBE\u5B9A\u4E0E\u73ED\u5E95\u4E0D\u53D7\u5F71\u54CD\u3002" : "\u4F1A\u5E26\u7740\u5267\u8BBE\u5B9A\u4E0E\u524D\u9762\u5404\u96C6\u7684\u5267\u60C5\u6765\u5199\uFF0C\u4EBA\u7269\u53EA\u4ECE\u73ED\u5E95\u91CC\u6311\u3002" : seriesDraft.cast.length > 0 ? "\u91CD\u65B0\u7ACB\u9879\u4F1A\u8986\u76D6\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u98CE\u683C\u8BCD\uFF0C\u5E76\u6309\u540D\u5B57\u5BF9\u9F50\u73ED\u5E95\u3002" : "\u5148\u7ACB\u9879\uFF1A\u5B9A\u4E0B\u5267\u540D\u3001\u5168\u5267\u4E3B\u7EBF\u3001\u7EDF\u4E00\u98CE\u683C\u8BCD\u548C\u89D2\u8272\u73ED\u5E95\uFF0C\u4E4B\u540E\u6BCF\u4E00\u96C6\u90FD\u6309\u5B83\u6765\u5199\u3002" }),
+                  inEpisode ? storyReady ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                     ScriptEditor,
                     {
                       draft,
                       cast,
                       stylePrefix,
+                      liveById,
+                      onViewShot: viewShot,
                       disabled: locked,
                       onOpenSeries: () => {
                         if (projectId !== null) openProject(projectId);
                       },
                       requestRemoveShot
                     }
-                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-skeleton", "aria-label": "\u52A0\u8F7D\u4E2D", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {})
-                  ] }) : seriesReady ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-skeleton", "aria-label": "\u52A0\u8F7D\u4E2D", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", {})
+                  ] }) : seriesReady ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                     SeriesView,
                     {
                       draft: seriesDraft,
@@ -1986,25 +2287,26 @@ var exports = module.exports;
                       requestRemoveEpisode,
                       requestRemoveCastMember,
                       requestRemoveSeries,
-                      batch
+                      batch,
+                      onViewPortrait: (name2, src) => openViewer([{ kind: "image", src, title: name2, caption: "\u5B9A\u5986\u56FE \xB7 \u5168\u5267\u5171\u7528" }], 0)
                     }
-                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-skeleton", "aria-label": "\u52A0\u8F7D\u4E2D", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {}),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("i", {})
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-skeleton", "aria-label": "\u52A0\u8F7D\u4E2D", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", {}),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", {})
                   ] })
                 ] }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-dock", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "cs-dock-inner", children: inEpisode ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-dock-meta", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-dock", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "cs-dock-inner", children: inEpisode ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-dock-meta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
                       draft.shots.length,
                       " \u955C"
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(SaveState, { dirty: draft.dirty }),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-dock-msg", title: log, children: log })
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(SaveState, { dirty: draft.dirty }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-dock-msg", title: log, children: log })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                    import_dsh_client_ui_primitives7.Button,
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    import_dsh_client_ui_primitives8.Button,
                     {
                       variant: "outline",
                       onClick: () => {
@@ -2015,39 +2317,39 @@ var exports = module.exports;
                       children: saveBusy ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u672C\u96C6"
                     }
                   ),
-                  running ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                      import_dsh_client_ui_primitives7.Button,
+                  running ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      import_dsh_client_ui_primitives8.Button,
                       {
                         variant: "outline",
                         title: "\u505C\u5728\u5F53\u524D\u5206\u955C\u8FB9\u754C\uFF0C\u5DF2\u5B8C\u6210\u7684\u4FDD\u7559\uFF0C\u53EF\u7EE7\u7EED",
-                        icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPauseOutline16, { size: 16 }),
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconPauseOutline16, { size: 16 }),
                         onClick: () => {
                           void doStop("pause");
                         },
                         children: "\u6682\u505C"
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                      import_dsh_client_ui_primitives7.Button,
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      import_dsh_client_ui_primitives8.Button,
                       {
                         variant: "outline",
                         className: "cs-btn-danger",
                         title: "\u4E2D\u65AD\u672C\u6B21\u751F\u6210\uFF0C\u4E0D\u518D\u7EE7\u7EED",
-                        icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconStopFill16, { size: 16 }),
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconStopFill16, { size: 16 }),
                         onClick: () => {
                           void doStop("cancel");
                         },
                         children: "\u53D6\u6D88"
                       }
                     )
-                  ] }) : paused ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.Button, { variant: "primary", icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPlayOutline16, { size: 16 }), onClick: () => {
+                  ] }) : paused ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.Button, { variant: "primary", icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconPlayOutline16, { size: 16 }), onClick: () => {
                     void doResume();
-                  }, children: "\u7EE7\u7EED\u751F\u6210" }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                    import_dsh_client_ui_primitives7.Button,
+                  }, children: "\u7EE7\u7EED\u751F\u6210" }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    import_dsh_client_ui_primitives8.Button,
                     {
                       variant: "primary",
-                      icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPlayOutline16, { size: 16 }),
+                      icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconPlayOutline16, { size: 16 }),
                       disabled: genBusy || draft.shots.length < MIN_SHOTS,
                       title: draft.shots.length < MIN_SHOTS ? `\u81F3\u5C11 ${MIN_SHOTS} \u955C\u624D\u80FD\u751F\u6210` : void 0,
                       onClick: () => {
@@ -2056,26 +2358,26 @@ var exports = module.exports;
                       children: "\u751F\u6210\u672C\u96C6"
                     }
                   )
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-dock-meta", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-dock-meta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
                       seriesEpisodes.length,
                       " \u96C6 \xB7 ",
                       seriesDraft.cast.length,
                       " \u4F4D\u89D2\u8272"
                     ] }),
-                    batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
+                    batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
                       "\u5199\u7B2C ",
                       batch?.currentIdx ?? "?",
                       " \u96C6 \xB7 ",
                       batch?.done ?? 0,
                       "/",
                       batch?.total ?? 0
-                    ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(SaveState, { dirty: seriesDraft.dirty }),
-                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-dock-msg", title: log, children: log })
+                    ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(SaveState, { dirty: seriesDraft.dirty }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-dock-msg", title: log, children: log })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                    import_dsh_client_ui_primitives7.Button,
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    import_dsh_client_ui_primitives8.Button,
                     {
                       variant: "outline",
                       onClick: () => {
@@ -2086,23 +2388,23 @@ var exports = module.exports;
                       children: saveBusy ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u5267\u8BBE\u5B9A"
                     }
                   ),
-                  batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                    import_dsh_client_ui_primitives7.Button,
+                  batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    import_dsh_client_ui_primitives8.Button,
                     {
                       variant: "outline",
                       className: "cs-btn-danger",
-                      icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconStopFill16, { size: 16 }),
+                      icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconStopFill16, { size: 16 }),
                       onClick: () => {
                         void stopBatchWrite();
                       },
                       title: "\u5F53\u524D\u8FD9\u4E00\u96C6\u5199\u5B8C\u5C31\u505C\uFF0C\u5DF2\u5199\u597D\u7684\u90FD\u4FDD\u7559",
                       children: "\u505C\u6B62\u5199\u4F5C"
                     }
-                  ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                    import_dsh_client_ui_primitives7.Button,
+                  ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                    import_dsh_client_ui_primitives8.Button,
                     {
                       variant: "primary",
-                      icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconSparkle16, { size: 16 }),
+                      icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconSparkle16, { size: 16 }),
                       disabled: locked || seriesDraft.cast.length === 0,
                       title: seriesDraft.cast.length === 0 ? "\u5148\u7ACB\u9879\uFF0C\u5B9A\u4E0B\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u89D2\u8272\u73ED\u5E95" : void 0,
                       onClick: () => setBatchOpen(true),
@@ -2111,13 +2413,15 @@ var exports = module.exports;
                   )
                 ] }) }) })
               ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                 PreviewPane,
                 {
                   story,
                   run,
                   api,
                   notify,
+                  openViewer,
+                  viewShot,
                   reload: async () => {
                     if (episodeId !== null) await loadEpisode(episodeId, true);
                   },
@@ -2128,7 +2432,7 @@ var exports = module.exports;
           }
         ),
         toastNode,
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           BatchWriteDialog,
           {
             open: batchOpen,
@@ -2139,30 +2443,38 @@ var exports = module.exports;
             }
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ConfirmDialog, { request: confirm, onClose: () => setConfirm(null) })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+          MediaViewer,
+          {
+            request: viewer,
+            onClose: () => setViewer(null),
+            onIndex: (next) => setViewer((v) => v === null ? v : { ...v, index: next })
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ConfirmDialog, { request: confirm, onClose: () => setConfirm(null) })
       ] });
     }
     function SaveState({ dirty }) {
-      if (dirty) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-tag", "data-tone": "warn", children: "\u672A\u4FDD\u5B58" });
-      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "cs-dock-saved", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconCheckOutline14, { size: 13 }),
+      if (dirty) return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-tag", "data-tone": "warn", children: "\u672A\u4FDD\u5B58" });
+      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-dock-saved", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconCheckOutline14, { size: 13 }),
         "\u5DF2\u4FDD\u5B58"
       ] });
     }
     function StudioTopBar({ crumbs, asideOpen, onToggleAside, onOpenProject }) {
-      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("header", { className: "cs-topbar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "cs-brand", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(GlyphClapper, { size: 15 }) }),
+      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("header", { className: "cs-topbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-brand", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(GlyphClapper, { size: 15 }) }),
           "\u77ED\u5267\u5DE5\u573A"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-sep" }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("nav", { className: "cs-crumbs", children: crumbs === null ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-crumb", children: "\u672A\u9009\u62E9\u9879\u76EE" }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-          onOpenProject === null ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-crumb cs-crumb-cur", children: crumbs.project }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "cs-crumb cs-crumb-link", onClick: onOpenProject, title: "\u56DE\u5230\u5267\u8BBE\u5B9A", children: crumbs.project }),
-          crumbs.episode !== null && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: "/" }),
-          crumbs.episode !== null && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "cs-crumb cs-crumb-cur", children: crumbs.episode })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-sep" }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("nav", { className: "cs-crumbs", children: crumbs === null ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-crumb", children: "\u672A\u9009\u62E9\u9879\u76EE" }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+          onOpenProject === null ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-crumb cs-crumb-cur", children: crumbs.project }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "cs-crumb cs-crumb-link", onClick: onOpenProject, title: "\u56DE\u5230\u5267\u8BBE\u5B9A", children: crumbs.project }),
+          crumbs.episode !== null && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "/" }),
+          crumbs.episode !== null && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-crumb cs-crumb-cur", children: crumbs.episode })
         ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "cs-topbar-right", children: [
-          onToggleAside !== null && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.Tooltip, { label: asideOpen ? "\u6536\u8D77\u9884\u89C8\u680F" : "\u5C55\u5F00\u9884\u89C8\u680F", side: "bottom", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-topbar-right", children: [
+          onToggleAside !== null && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.Tooltip, { label: asideOpen ? "\u6536\u8D77\u9884\u89C8\u680F" : "\u5C55\u5F00\u9884\u89C8\u680F", side: "bottom", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             "button",
             {
               type: "button",
@@ -2170,10 +2482,10 @@ var exports = module.exports;
               onClick: onToggleAside,
               "aria-label": asideOpen ? "\u6536\u8D77\u9884\u89C8\u680F" : "\u5C55\u5F00\u9884\u89C8\u680F",
               "aria-pressed": asideOpen,
-              children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_dsh_client_ui_primitives7.IconPanelLeftOutline16, { size: 16 })
+              children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconPanelLeftOutline16, { size: 16 })
             }
           ) }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ModeSwitch, {})
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ModeSwitch, {})
         ] })
       ] });
     }
@@ -2459,6 +2771,7 @@ var exports = module.exports;
       color:var(--dsw-alias-label-caption);font-size:11px;
     }
     .cs-char-face img{width:100%;height:100%;object-fit:cover;display:block}
+    .cs-char-face-btn{position:relative;padding:0;border:none;cursor:zoom-in;overflow:hidden}
     .cs-char-name{width:120px;flex:none}
     .cs-char-look{flex:1;min-width:0}
 
@@ -2547,6 +2860,10 @@ var exports = module.exports;
     .cs-shot-thumb{
       flex:none;width:18px;height:32px;border-radius:4px;object-fit:cover;display:block;
       background:var(--dsw-alias-bg-module-platform);
+    }
+    .cs-shot-thumb-btn{
+      position:relative;flex:none;padding:0;border:none;background:none;cursor:zoom-in;
+      display:block;line-height:0;border-radius:4px;overflow:hidden;
     }
     .cs-shot-line{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--dsw-alias-label-secondary)}
     .cs-shot-line[data-empty="true"]{color:var(--dsw-alias-label-dimmed)}
@@ -2654,7 +2971,29 @@ var exports = module.exports;
       border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform);
     }
     .cs-cell img{width:100%;height:100%;object-fit:cover;display:block;animation:cs-fade .3s var(--ds-ease-in-out)}
+    /* \u6574\u683C\u5C31\u662F"\u770B\u5927\u56FE"\u7684\u6309\u94AE\uFF1B\u64AD\u653E\u94AE\u662F\u53F3\u4E0A\u89D2\u6807\uFF0C\u4E24\u8005\u4E0D\u62A2\u70B9\u51FB\u3002 */
+    .cs-cell-open{position:absolute;inset:0;padding:0;border:none;background:none;cursor:zoom-in;display:block}
+    .cs-cell-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+
+    /* \u2500\u2500 \u60AC\u6D6E\u7684\u5C0F\u773C\u775B\uFF1A\u544A\u8BC9\u4F60"\u8FD9\u5F20\u56FE\u70B9\u5F97\u5F00" \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+       \u8D34\u5728\u6BCF\u4E2A\u53EF\u70B9\u56FE\u7247\u6309\u94AE\u5185\u90E8\uFF0C\u9ED8\u8BA4\u900F\u660E\uFF0C\u7236\u6309\u94AE hover / \u952E\u76D8\u805A\u7126\u65F6\u6DE1\u5165\u3002
+       \u538B\u4E00\u5C42\u534A\u900F\u660E\u9ED1\uFF0C\u65E2\u8BA9\u767D\u8272\u56FE\u6807\u5728\u6D45\u8272\u753B\u9762\u4E0A\u4E5F\u770B\u5F97\u6E05\uFF0C\u53C8\u6697\u793A"\u8FDB\u5165\u67E5\u770B"\u3002 */
+    .cs-eye{
+      position:absolute;inset:0;display:grid;place-items:center;
+      color:#fff;background:rgba(0,0,0,.34);
+      opacity:0;transition:opacity .14s var(--ds-ease-in-out);pointer-events:none;
+    }
+    .cs-eye > svg{
+      filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));
+      transform:scale(.82);transition:transform .14s var(--ds-ease-in-out);
+    }
+    button:hover > .cs-eye,button:focus-visible > .cs-eye{opacity:1}
+    button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scale(1)}
+    @media (prefers-reduced-motion:reduce){.cs-eye,.cs-eye > svg{transition:none}}
     .cs-cell[data-tone="err"]{border-color:var(--dsw-alias-state-error-primary)}
+    /* \u5DF2\u6807\u8BB0\u91CD\u505A\uFF1A\u8DDF"\u4ECE\u6CA1\u751F\u6210\u8FC7"\u7684\u7A7A\u683C\u5B50\u8981\u4E00\u773C\u5206\u5F00\u2014\u2014\u865A\u7EBF\u6362\u6210\u7425\u73C0\u8272\u5B9E\u7EBF\u3002 */
+    .cs-cell[data-tone="warn"]{border-color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-state-warn-tertiary)}
+    .cs-cell-empty[data-tone="warn"]{color:var(--dsw-alias-state-warn-label);font-weight:600}
     .cs-cell-skel{position:absolute;inset:0;background:linear-gradient(90deg,var(--dsw-alias-bg-skeleton) 25%,transparent 37%,var(--dsw-alias-bg-skeleton) 63%);background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite}
     .cs-cell-idx{
       position:absolute;top:5px;left:5px;height:16px;padding:0 5px;border-radius:5px;
@@ -2675,8 +3014,54 @@ var exports = module.exports;
     }
     .cs-cell-retry:disabled{opacity:.6;cursor:progress}
     .cs-cell-empty{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;color:var(--dsw-alias-label-caption)}
+    /* \u51FA\u7247\u6210\u529F\u7684\u955C\uFF1A\u4E2D\u95F4\u4E00\u4E2A\u534A\u900F\u660E\u64AD\u653E\u94AE\uFF0C\u70B9\u5F00\u770B\u8FD9\u4E00\u6BB5 */
+    /* \u51FA\u7247\u6210\u529F\u7684\u955C\uFF1A\u53F3\u4E0A\u89D2\u4E00\u4E2A\u64AD\u653E\u89D2\u6807\u3002
+       \u4EE5\u524D\u5B83\u662F\u76D6\u6EE1\u6574\u683C\u7684\u906E\u7F69\uFF0C\u7B49\u4E8E\u628A"\u770B\u5927\u56FE"\u7684\u70B9\u51FB\u533A\u6574\u5757\u5403\u6389\uFF1B\u7F29\u6210\u89D2\u6807\u540E
+       \u683C\u5B50\u4E2D\u95F4\u5F52"\u770B\u5927\u56FE"\uFF0C\u89D2\u6807\u5F52"\u770B\u89C6\u9891"\uFF0C\u5404\u7BA1\u5404\u7684\u3002\u89D2\u6807\u5E38\u9A7B\u4E0D\u9690\u85CF\u2014\u2014
+       \u54EA\u51E0\u955C\u5DF2\u7ECF\u51FA\u7247\uFF0C\u4E0D\u8BE5\u975E\u5F97 hover \u624D\u77E5\u9053\u3002 */
+    .cs-cell-play{
+      position:absolute;top:4px;right:4px;z-index:2;width:22px;height:22px;
+      display:grid;place-items:center;border:none;padding:0;border-radius:50%;cursor:pointer;
+      background:rgba(0,0,0,.55);color:#fff;
+      -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+      transition:background .13s var(--ds-ease-in-out),transform .13s var(--ds-ease-in-out);
+    }
+    .cs-cell-play:hover,.cs-cell-play:focus-visible{background:rgba(0,0,0,.8);transform:scale(1.08)}
 
     /* \u4EA4\u4ED8\u7269 */
+    /* \u89C6\u9891\u6BB5\uFF1A\u4E00\u884C\u4E00\u6BB5\uFF0C\u4E24\u7AEF\u662F\u5B83\u7684\u9996\u5E27\u548C\u5C3E\u5E27\uFF0C\u4E2D\u95F4\u4E00\u4E2A\u7BAD\u5934\u2014\u2014
+       "N \u5F20\u56FE\u8FDE\u51FA N-1 \u6BB5"\u8FD9\u4EF6\u4E8B\u9760\u5217\u8868\u672C\u8EAB\u8BF4\u6E05\u695A\uFF0C\u4E0D\u9760\u6587\u5B57\u89E3\u91CA\u3002 */
+    .cs-segs{display:flex;flex-direction:column;gap:6px}
+    .cs-seg-row{
+      display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;
+      border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);
+    }
+    .cs-seg-row[data-tone="err"]{border-color:var(--dsw-alias-state-error-secondary)}
+    .cs-seg-row[data-tone="ok"]{border-color:var(--dsw-alias-state-success-secondary)}
+    .cs-seg-pair{flex:none;display:flex;align-items:center;gap:3px}
+    .cs-seg-pair img,.cs-seg-pair i{
+      width:22px;height:39px;border-radius:4px;object-fit:cover;display:block;
+      background:var(--dsw-alias-bg-module-platform);
+    }
+    .cs-seg-thumb{
+      position:relative;padding:0;border:none;background:none;cursor:zoom-in;
+      display:block;line-height:0;border-radius:4px;overflow:hidden;
+    }
+    .cs-seg-arrow{font-size:10px;color:var(--dsw-alias-label-caption)}
+    .cs-seg-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+    .cs-seg-label{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+    .cs-seg-sub{font-size:10px;color:var(--dsw-alias-label-caption);font-variant-numeric:tabular-nums}
+    .cs-seg-btn{
+      flex:none;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px;
+      border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:transparent;
+      font:inherit;font-size:11px;color:var(--dsw-alias-label-primary);cursor:pointer;
+      transition:background .13s,border-color .13s;
+    }
+    .cs-seg-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l4)}
+    .cs-seg-btn:disabled{opacity:.5;cursor:progress}
+    .cs-seg-btn-err{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-secondary)}
+    .cs-seg-btn-err:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
+
     .cs-deliver{display:flex;flex-direction:column;gap:6px}
     .cs-deliver-row{
       display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:10px;
@@ -2685,6 +3070,20 @@ var exports = module.exports;
     .cs-deliver-body{min-width:0;flex:1}
     .cs-deliver-k{font-weight:600;margin-bottom:2px}
     .cs-deliver-v{color:var(--dsw-alias-label-tertiary);word-break:break-all;font-family:var(--ds-font-family-code);font-size:11px}
+    .cs-deliver-video{width:100%;border-radius:9px;background:#000;display:block;margin:6px 0}
+    .cs-deliver-actions{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+    /* \u5927\u56FE\u67E5\u770B\u5668\uFF1A\u7AD6\u5C4F\u7D20\u6750\u4E3A\u4E3B\uFF0C\u6240\u4EE5\u7ED9\u9AD8\u5EA6\u8BA9\u8DEF\u3001\u5BBD\u5EA6\u6536\u7A84 */
+    .cs-viewer-dialog{width:min(560px,92vw)}
+    .cs-viewer{display:flex;flex-direction:column;gap:10px;align-items:center}
+    .cs-viewer img,.cs-viewer video{
+      max-width:100%;max-height:64vh;border-radius:12px;background:#000;display:block;object-fit:contain;
+    }
+    .cs-viewer-caption{
+      width:100%;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);
+      text-align:center;word-break:break-word;
+    }
+    .cs-viewer-nav{display:flex;align-items:center;gap:10px}
+    .cs-viewer-count{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;min-width:48px;text-align:center}
     .cs-link{color:var(--dsw-alias-state-business-primary);text-decoration:none}
     .cs-link:hover{text-decoration:underline}
 
@@ -2775,7 +3174,7 @@ var exports = module.exports;
     }
 
     // src/client/index.tsx
-    var import_jsx_runtime10 = require("react/jsx-runtime");
+    var import_jsx_runtime11 = require("react/jsx-runtime");
     var name = "dsh-comic-studio";
     var inject = ["slots", "connection"];
     function apply(ctx) {
@@ -2786,11 +3185,11 @@ var exports = module.exports;
         id: "comic-studio-mode",
         order: 100
       }, function HeaderModeSwitch() {
-        React10.useEffect(() => {
+        React11.useEffect(() => {
           switchDock.acquire();
           return () => switchDock.release();
         }, []);
-        return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ModeSwitch, {});
+        return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ModeSwitch, {});
       }));
       ctx.slots.inject("shell.overlay", () => ctx.slots.register({
         name: "shell.overlay",
@@ -2798,9 +3197,9 @@ var exports = module.exports;
         order: 10
       }, function FloatingModeSwitch() {
         const open2 = useStudioOpen();
-        const vacant = React10.useSyncExternalStore(switchDock.subscribe, switchDock.isVacant, () => true);
+        const vacant = React11.useSyncExternalStore(switchDock.subscribe, switchDock.isVacant, () => true);
         if (open2 || !vacant) return null;
-        return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ModeSwitch, { floating: true });
+        return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ModeSwitch, { floating: true });
       }));
       ctx.slots.inject("shell.overlay", () => ctx.slots.register({
         name: "shell.overlay",
@@ -2808,9 +3207,9 @@ var exports = module.exports;
         order: 20
       }, function StudioOverlay() {
         const open2 = useStudioOpen();
-        const api = React10.useMemo(() => makeStudioApi(ctx), []);
+        const api = React11.useMemo(() => makeStudioApi(ctx), []);
         if (!open2) return null;
-        return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(StudioView, { api });
+        return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(StudioView, { api });
       }));
     }
 return module.exports;

@@ -379,11 +379,31 @@ export class ComicStudioService extends TypertRemoteService {
     return { run: r, shots: this.db.listShots(r.episodeId), deliverables: this.db.listDeliverables(r.episodeId) }
   }
 
+  /**
+   * 标记这一镜重做。
+   *
+   * **默认只重出视频**：绝大多数失败发生在出片阶段（方舟风控拒了运动提示词、
+   * 或等超时），这时候图是好的。连图一起清掉既白烧一次出图积分，重出的画面
+   * 还跟前后镜对不上——视频段是首尾帧链式的，换了图相邻两段都得跟着重做。
+   * 只有图本身就没出来（或调用方显式要求 scope:'all'）才连图一起清。
+   *
+   * retryCount 要 +1。清空之后它跟"从没生成过"的镜在库里长得一模一样，
+   * 界面就没法把「我点过重试的」和「还没轮到的」分开——计数是唯一的痕迹。
+   */
   @Remote('shotRetry')
-  async shotRetry(request: { shotId: string }): Promise<null> {
+  async shotRetry(request: { shotId: string; scope?: 'video' | 'all' }): Promise<{ scope: string; keptImage: boolean }> {
     const s = this.db.getShot(request.shotId)
     if (!s) throw new Error(`分镜不存在：${request.shotId}`)
-    this.db.updateShot(s.id, { status: 'pending', error: null, imageUrl: null, videoUrl: null, videoActualDuration: null, seed: null })
-    return null
+    const hasImage = s.imageUrl != null && s.imageUrl !== ''
+    const scope = request.scope ?? (hasImage ? 'video' : 'all')
+    const keptImage = scope === 'video' && hasImage
+    this.db.updateShot(s.id, {
+      status: keptImage ? 'image_ready' : 'pending',
+      error: null,
+      ...(keptImage ? {} : { imageUrl: null }),
+      videoUrl: null, videoActualDuration: null, seed: null,
+      retryCount: s.retryCount + 1,
+    })
+    return { scope, keptImage }
   }
 }

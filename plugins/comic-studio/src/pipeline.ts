@@ -77,7 +77,7 @@ export async function runPipeline(ctx: Context, db: ComicDb, episodeId: string, 
     }
     progress(db, runId, 'images', { ...imageShotStatus })
   }
-  if (shots.some((s) => !imageUrls[s.idx - 1])) throw new Error('有分镜图生成失败，请用「重试该镜」后重新一键生成')
+  if (shots.some((s) => !imageUrls[s.idx - 1])) throw new Error('有分镜图生成失败：在右栏「分镜画面」里点那一格的「重出这张图」，再重新生成本集')
 
   // 3) 视频段（首尾帧链式，顺序提交、并行等待；已就绪跳过；审核误杀自动软化重投一次）
   progress(db, runId, 'videos', {})
@@ -145,7 +145,7 @@ export async function runPipeline(ctx: Context, db: ComicDb, episodeId: string, 
   }
   const okShots0 = db.listShots(episodeId)
   if (okShots0.filter((s) => s.status === 'video_ready').length < shots.length - 1) {
-    throw new Error('有视频段失败，请「重试该镜」后重新一键生成')
+    throw new Error('有视频段失败：在右栏「视频段」里点对应那一段的「重出」，再重新生成本集')
   }
 
   // 4) BGM：合成（总时长≈各镜请求时长和 + 5s 余量）→ 转 mp3 → 上传

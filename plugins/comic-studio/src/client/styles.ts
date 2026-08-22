@@ -215,6 +215,7 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
   color:var(--dsw-alias-label-caption);font-size:11px;
 }
 .cs-char-face img{width:100%;height:100%;object-fit:cover;display:block}
+.cs-char-face-btn{position:relative;padding:0;border:none;cursor:zoom-in;overflow:hidden}
 .cs-char-name{width:120px;flex:none}
 .cs-char-look{flex:1;min-width:0}
 
@@ -303,6 +304,10 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
 .cs-shot-thumb{
   flex:none;width:18px;height:32px;border-radius:4px;object-fit:cover;display:block;
   background:var(--dsw-alias-bg-module-platform);
+}
+.cs-shot-thumb-btn{
+  position:relative;flex:none;padding:0;border:none;background:none;cursor:zoom-in;
+  display:block;line-height:0;border-radius:4px;overflow:hidden;
 }
 .cs-shot-line{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--dsw-alias-label-secondary)}
 .cs-shot-line[data-empty="true"]{color:var(--dsw-alias-label-dimmed)}
@@ -410,7 +415,29 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
   border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform);
 }
 .cs-cell img{width:100%;height:100%;object-fit:cover;display:block;animation:cs-fade .3s var(--ds-ease-in-out)}
+/* 整格就是"看大图"的按钮；播放钮是右上角标，两者不抢点击。 */
+.cs-cell-open{position:absolute;inset:0;padding:0;border:none;background:none;cursor:zoom-in;display:block}
+.cs-cell-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+
+/* ── 悬浮的小眼睛：告诉你"这张图点得开" ──────────────────────────
+   贴在每个可点图片按钮内部，默认透明，父按钮 hover / 键盘聚焦时淡入。
+   压一层半透明黑，既让白色图标在浅色画面上也看得清，又暗示"进入查看"。 */
+.cs-eye{
+  position:absolute;inset:0;display:grid;place-items:center;
+  color:#fff;background:rgba(0,0,0,.34);
+  opacity:0;transition:opacity .14s var(--ds-ease-in-out);pointer-events:none;
+}
+.cs-eye > svg{
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));
+  transform:scale(.82);transition:transform .14s var(--ds-ease-in-out);
+}
+button:hover > .cs-eye,button:focus-visible > .cs-eye{opacity:1}
+button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scale(1)}
+@media (prefers-reduced-motion:reduce){.cs-eye,.cs-eye > svg{transition:none}}
 .cs-cell[data-tone="err"]{border-color:var(--dsw-alias-state-error-primary)}
+/* 已标记重做：跟"从没生成过"的空格子要一眼分开——虚线换成琥珀色实线。 */
+.cs-cell[data-tone="warn"]{border-color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-state-warn-tertiary)}
+.cs-cell-empty[data-tone="warn"]{color:var(--dsw-alias-state-warn-label);font-weight:600}
 .cs-cell-skel{position:absolute;inset:0;background:linear-gradient(90deg,var(--dsw-alias-bg-skeleton) 25%,transparent 37%,var(--dsw-alias-bg-skeleton) 63%);background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite}
 .cs-cell-idx{
   position:absolute;top:5px;left:5px;height:16px;padding:0 5px;border-radius:5px;
@@ -431,8 +458,54 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
 }
 .cs-cell-retry:disabled{opacity:.6;cursor:progress}
 .cs-cell-empty{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;color:var(--dsw-alias-label-caption)}
+/* 出片成功的镜：中间一个半透明播放钮，点开看这一段 */
+/* 出片成功的镜：右上角一个播放角标。
+   以前它是盖满整格的遮罩，等于把"看大图"的点击区整块吃掉；缩成角标后
+   格子中间归"看大图"，角标归"看视频"，各管各的。角标常驻不隐藏——
+   哪几镜已经出片，不该非得 hover 才知道。 */
+.cs-cell-play{
+  position:absolute;top:4px;right:4px;z-index:2;width:22px;height:22px;
+  display:grid;place-items:center;border:none;padding:0;border-radius:50%;cursor:pointer;
+  background:rgba(0,0,0,.55);color:#fff;
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  transition:background .13s var(--ds-ease-in-out),transform .13s var(--ds-ease-in-out);
+}
+.cs-cell-play:hover,.cs-cell-play:focus-visible{background:rgba(0,0,0,.8);transform:scale(1.08)}
 
 /* 交付物 */
+/* 视频段：一行一段，两端是它的首帧和尾帧，中间一个箭头——
+   "N 张图连出 N-1 段"这件事靠列表本身说清楚，不靠文字解释。 */
+.cs-segs{display:flex;flex-direction:column;gap:6px}
+.cs-seg-row{
+  display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;
+  border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);
+}
+.cs-seg-row[data-tone="err"]{border-color:var(--dsw-alias-state-error-secondary)}
+.cs-seg-row[data-tone="ok"]{border-color:var(--dsw-alias-state-success-secondary)}
+.cs-seg-pair{flex:none;display:flex;align-items:center;gap:3px}
+.cs-seg-pair img,.cs-seg-pair i{
+  width:22px;height:39px;border-radius:4px;object-fit:cover;display:block;
+  background:var(--dsw-alias-bg-module-platform);
+}
+.cs-seg-thumb{
+  position:relative;padding:0;border:none;background:none;cursor:zoom-in;
+  display:block;line-height:0;border-radius:4px;overflow:hidden;
+}
+.cs-seg-arrow{font-size:10px;color:var(--dsw-alias-label-caption)}
+.cs-seg-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cs-seg-label{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.cs-seg-sub{font-size:10px;color:var(--dsw-alias-label-caption);font-variant-numeric:tabular-nums}
+.cs-seg-btn{
+  flex:none;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px;
+  border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:transparent;
+  font:inherit;font-size:11px;color:var(--dsw-alias-label-primary);cursor:pointer;
+  transition:background .13s,border-color .13s;
+}
+.cs-seg-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l4)}
+.cs-seg-btn:disabled{opacity:.5;cursor:progress}
+.cs-seg-btn-err{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-secondary)}
+.cs-seg-btn-err:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
+
 .cs-deliver{display:flex;flex-direction:column;gap:6px}
 .cs-deliver-row{
   display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:10px;
@@ -441,6 +514,20 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
 .cs-deliver-body{min-width:0;flex:1}
 .cs-deliver-k{font-weight:600;margin-bottom:2px}
 .cs-deliver-v{color:var(--dsw-alias-label-tertiary);word-break:break-all;font-family:var(--ds-font-family-code);font-size:11px}
+.cs-deliver-video{width:100%;border-radius:9px;background:#000;display:block;margin:6px 0}
+.cs-deliver-actions{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+/* 大图查看器：竖屏素材为主，所以给高度让路、宽度收窄 */
+.cs-viewer-dialog{width:min(560px,92vw)}
+.cs-viewer{display:flex;flex-direction:column;gap:10px;align-items:center}
+.cs-viewer img,.cs-viewer video{
+  max-width:100%;max-height:64vh;border-radius:12px;background:#000;display:block;object-fit:contain;
+}
+.cs-viewer-caption{
+  width:100%;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);
+  text-align:center;word-break:break-word;
+}
+.cs-viewer-nav{display:flex;align-items:center;gap:10px}
+.cs-viewer-count{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;min-width:48px;text-align:center}
 .cs-link{color:var(--dsw-alias-state-business-primary);text-decoration:none}
 .cs-link:hover{text-decoration:underline}
 

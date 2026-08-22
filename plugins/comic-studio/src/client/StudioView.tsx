@@ -30,6 +30,7 @@ import { PreviewPane } from './PreviewPane.js'
 import { ModeSwitch } from './ModeSwitch.js'
 import { GlyphClapper } from './icons.js'
 import { BatchWriteDialog, type BatchWritePlan } from './BatchWriteDialog.js'
+import { MediaViewer, type ViewerItem, type ViewerRequest } from './MediaViewer.js'
 import { ConfirmDialog, useToast, type ConfirmRequest } from './ui.js'
 import { MIN_SHOTS, useScriptDraft } from './scriptDraft.js'
 import { useSeriesDraft } from './seriesDraft.js'
@@ -71,7 +72,7 @@ export interface StudioApi {
   runResume(request: { episodeId: string }): Promise<{ runId: string }>
   runStart(request: { episodeId: string }): Promise<{ runId: string }>
   runStatus(request: { runId: string }): Promise<{ run: any; shots: any[]; deliverables: any[] }>
-  shotRetry(request: { shotId: string }): Promise<null>
+  shotRetry(request: { shotId: string; scope?: 'video' | 'all' }): Promise<{ scope: string; keptImage: boolean }>
 }
 
 const ASIDE_WIDTH = '352px'
@@ -91,6 +92,11 @@ export function StudioView({ api }: { api: StudioApi }) {
   const [confirm, setConfirm] = React.useState<ConfirmRequest | null>(null)
   const [batchOpen, setBatchOpen] = React.useState(false)
   const [batch, setBatch] = React.useState<SeriesWriteState | null>(null)
+  // 大图查看器。中栏和右栏都要能打开它，所以状态放在两者的共同祖先。
+  const [viewer, setViewer] = React.useState<ViewerRequest | null>(null)
+  const openViewer = React.useCallback((items: ViewerItem[], index = 0) => {
+    if (items.length > 0) setViewer({ items, index })
+  }, [])
   const { notify, node: toastNode } = useToast()
 
   const seriesDraft = useSeriesDraft(series)
@@ -230,6 +236,28 @@ export function StudioView({ api }: { api: StudioApi }) {
   const storyReady = story !== null && story.episode?.id === episodeId
 
   const cast: any[] = seriesReady ? series.characters : (storyReady ? story.characters : [])
+  // 每一镜的最新生成态。中栏的分镜卡片据此显示状态/缩略图——草稿里那份只在
+  // 重新播种时才更新，"重出视频"这类只改 shot 的操作不会触发播种。
+  // 本集所有已出的分镜图，按镜序排好——查看器拿它做左右翻页的序列。
+  const shotImages = React.useMemo<ViewerItem[]>(() => {
+    return ((storyReady ? story.shots : []) as any[])
+      .filter((s) => s.imageUrl != null && s.imageUrl !== '')
+      .map((s) => ({ kind: 'image' as const, src: s.imageUrl, title: `镜 ${s.idx}`, caption: s.subtitleText }))
+  }, [storyReady, story])
+  /** 打开查看器并定位到某一镜（找不到就退化成只看这一张）。 */
+  const viewShot = React.useCallback((idx: number, fallbackSrc?: string) => {
+    const at = shotImages.findIndex((it) => it.title === `镜 ${idx}`)
+    if (at >= 0) { openViewer(shotImages, at); return }
+    if (fallbackSrc !== undefined) openViewer([{ kind: 'image', src: fallbackSrc, title: `镜 ${idx}` }], 0)
+  }, [shotImages, openViewer])
+
+  const liveById = React.useMemo(() => {
+    const m = new Map<string, any>()
+    for (const s of (storyReady ? story.shots : []) as any[]) {
+      m.set(s.id, { status: s.status, error: s.error, imageUrl: s.imageUrl, videoUrl: s.videoUrl })
+    }
+    return m
+  }, [storyReady, story])
   const stylePrefix: string = seriesReady ? series.project.stylePrefix : (storyReady ? story.project.stylePrefix : '')
   const seriesEpisodes: EpisodeSummary[] = seriesReady ? series.episodes : []
 
@@ -603,6 +631,8 @@ export function StudioView({ api }: { api: StudioApi }) {
                         draft={draft}
                         cast={cast}
                         stylePrefix={stylePrefix}
+                        liveById={liveById}
+                        onViewShot={viewShot}
                         disabled={locked}
                         onOpenSeries={() => { if (projectId !== null) openProject(projectId) }}
                         requestRemoveShot={requestRemoveShot}
@@ -620,6 +650,7 @@ export function StudioView({ api }: { api: StudioApi }) {
                         requestRemoveCastMember={requestRemoveCastMember}
                         requestRemoveSeries={requestRemoveSeries}
                         batch={batch}
+                        onViewPortrait={(name, src) => openViewer([{ kind: 'image', src, title: name, caption: '定妆图 · 全剧共用' }], 0)}
                       />
                       : <div className="cs-skeleton" aria-label="加载中"><i /><i /><i /></div>
                   )}
@@ -720,6 +751,8 @@ export function StudioView({ api }: { api: StudioApi }) {
           run={run}
           api={api}
           notify={notify}
+          openViewer={openViewer}
+          viewShot={viewShot}
           reload={async () => { if (episodeId !== null) await loadEpisode(episodeId, true) }}
           onCollapse={() => setAsideOpen(false)}
         />
@@ -731,6 +764,11 @@ export function StudioView({ api }: { api: StudioApi }) {
         episodes={seriesEpisodes}
         onClose={() => setBatchOpen(false)}
         onStart={(plan) => { void startBatchWrite(plan) }}
+      />
+      <MediaViewer
+        request={viewer}
+        onClose={() => setViewer(null)}
+        onIndex={(next) => setViewer((v) => (v === null ? v : { ...v, index: next }))}
       />
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </div>
