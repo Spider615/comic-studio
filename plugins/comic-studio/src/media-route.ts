@@ -5,9 +5,17 @@
  * 跑在浏览器里——`file://` 是打不开的，页面只能拿到一串路径干看着。所以在
  * dsh 自己的 web 服务上开一条只读路由，把 comic-studio 目录下的文件喂出去。
  *
- * 安全边界：只允许 `$DSH_HOME/comic-studio/` 之内的真实文件。请求路径先
- * resolve 再比对前缀，`..` 穿越会在比对这一步被挡掉；符号链接用 realpath
- * 再确认一次，免得目录里放了个指向别处的链接就把整个磁盘暴露出去。
+ * 安全边界，两道：
+ *
+ * 1. **位置**：只允许 `$DSH_HOME/comic-studio/` 之内的真实文件。请求路径先
+ *    resolve 再比对前缀，`..` 穿越会在比对这一步被挡掉；符号链接用 realpath
+ *    再确认一次，免得目录里放了个指向别处的链接就把整个磁盘暴露出去。
+ * 2. **类型**：扩展名必须在 MIME 表里，否则 404。只有第 1 道的话，围栏之内是
+ *    不挑类型的——而这个目录里除了图和视频还躺着 comic-studio.db（整库的剧本
+ *    数据），一条不带任何凭据的 GET 就能整个下走（实测过）。dsh web 没有认证，
+ *    「能连上端口的人」就是全部的访问控制，所以这条路由必须自己收住语义：
+ *    **只喂媒体**。这样以后往这个目录里放日志、导出、缓存，也不会跟着变成
+ *    公开下载。
  *
  * 支持 Range：`<video>` 拖进度条会发 206 请求，不实现的话只能从头播。
  */
@@ -63,6 +71,10 @@ export function installMediaRoute(ctx: Context): () => void {
       const file = await resolveInside(root, wanted)
       if (file === null) { res.writeHead(403).end('path outside comic-studio home'); return }
 
+      // 类型围栏。404 而不是 403：不必告诉对方这个文件存不存在。
+      const type = MIME[extname(file).toLowerCase()]
+      if (type === undefined) { res.writeHead(404).end('not a media file'); return }
+
       let size: number
       try {
         const st = await stat(file)
@@ -70,7 +82,6 @@ export function installMediaRoute(ctx: Context): () => void {
         size = st.size
       } catch { res.writeHead(404).end('not found'); return }
 
-      const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream'
       const range = req.headers.range
       // 浏览器给 <video> 拖进度条时会发 `Range: bytes=start-end`。
       const m = typeof range === 'string' ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null
