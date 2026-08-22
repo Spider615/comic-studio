@@ -2,7 +2,7 @@
 
 - 日期：2026-08-20
 - 状态：已与用户确认
-- 宿主：DeepSeek Harness（DSH）Web GUI，`/Users/jerry/Desktop/product/duanju-dreamfactory/`
+- 宿主：DeepSeek Harness（DSH）Web GUI，`/Users/jerry/Desktop/product/comic-studio/`
 
 ## 1. 背景与目标
 

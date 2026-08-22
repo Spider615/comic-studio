@@ -17,7 +17,7 @@
 ## 启动
 
 ```sh
-cd /Users/jerry/Desktop/product/duanju-dreamfactory
+cd /Users/jerry/Desktop/product/comic-studio
 nvm use          # 读 .nvmrc → 22.23.1，这步不能省
 npm run web      # 等价于 dsh web
 ```

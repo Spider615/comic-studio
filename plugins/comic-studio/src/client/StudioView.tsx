@@ -527,7 +527,7 @@ export function StudioView({ api }: { api: StudioApi }) {
             <IconWarningOutline16 size={16} />
             <div>
               <div style={{ fontWeight: 600, marginBottom: 4 }}>缺少 ARK_API_KEY</div>
-              请在 <span className="cs-code">/Users/jerry/Desktop/product/duanju-dreamfactory/.env</span> 里配置火山方舟密钥，
+              请在 <span className="cs-code">/Users/jerry/Desktop/product/comic-studio/.env</span> 里配置火山方舟密钥，
               然后重启 <span className="cs-code">npm run web</span>。
             </div>
           </div>

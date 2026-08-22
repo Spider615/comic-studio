@@ -2166,7 +2166,7 @@ var exports = module.exports;
             /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
               /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { style: { fontWeight: 600, marginBottom: 4 }, children: "\u7F3A\u5C11 ARK_API_KEY" }),
               "\u8BF7\u5728 ",
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-code", children: "/Users/jerry/Desktop/product/duanju-dreamfactory/.env" }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-code", children: "/Users/jerry/Desktop/product/comic-studio/.env" }),
               " \u91CC\u914D\u7F6E\u706B\u5C71\u65B9\u821F\u5BC6\u94A5\uFF0C \u7136\u540E\u91CD\u542F ",
               /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-code", children: "npm run web" }),
               "\u3002"

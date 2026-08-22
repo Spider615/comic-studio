@@ -141,7 +141,7 @@ print("已生成", OUT, "时长", DUR, "秒")
 
 Run:
 ```bash
-cd /Users/jerry/Desktop/product/duanju-dreamfactory && python3 plugins/comic-studio/assets/gen_bgm.py /tmp/test_bgm.wav 12
+cd /Users/jerry/Desktop/product/comic-studio && python3 plugins/comic-studio/assets/gen_bgm.py /tmp/test_bgm.wav 12
 file /tmp/test_bgm.wav
 ```
 Expected: exit 0，输出 `RIFF WAVE ... 12.0 秒` 相关字样（约 6 秒内完成）。
@@ -220,7 +220,7 @@ Expected: 两文件存在，ffmpeg 有执行权限。
 
 - [ ] **Step 3: 写 tsconfig.json（照 plugins/ark 抄）**
 
-Run first: `cat /Users/jerry/Desktop/product/duanju-dreamfactory/plugins/ark/tsconfig.json`
+Run first: `cat /Users/jerry/Desktop/product/comic-studio/plugins/ark/tsconfig.json`
 Then create `plugins/comic-studio/tsconfig.json` 内容同 ark（仅改 `rootDir: "src"` 不变、`outDir: "dist"` 不变；`include: ["src"]`；compilerOptions 加 `"types": ["node"]`）。
 
 - [ ] **Step 4: 写最小 src/index.ts（先验证能被 cordis 加载）**
@@ -242,7 +242,7 @@ export function apply(ctx: Context) {
 编辑 `/Users/jerry/.dsh/profiles/web/package.json`：
 ```json
 "dependencies": {
-  "dsh-comic-studio": "link:/Users/jerry/Desktop/product/duanju-dreamfactory/plugins/comic-studio",
+  "dsh-comic-studio": "link:/Users/jerry/Desktop/product/comic-studio/plugins/comic-studio",
   ...其余不动
 },
 "dsh": { "profile": { "bundles": [
@@ -265,7 +265,7 @@ cd ~/.dsh/profiles/web && corepack pnpm install
 
 Run:
 ```bash
-cd /Users/jerry/Desktop/product/duanju-dreamfactory/plugins/comic-studio && npm install --no-audit --no-fund && npx tsc -p .
+cd /Users/jerry/Desktop/product/comic-studio/plugins/comic-studio && npm install --no-audit --no-fund && npx tsc -p .
 ```
 Expected: dist/index.js 生成，无类型错误。
 重启 `dsh web`（用户当前 3080 端口的服务由既有进程提供；执行者需与用户协调重启，或让用户执行 `npm run web`）。启动日志 Expected 出现：`[dsh-comic-studio] plugin loaded (skeleton)`。
@@ -492,7 +492,7 @@ test('迁移 + 项目/剧集/分镜 CRUD', () => {
 
 - [ ] **Step 4: 跑测试**
 
-Run: `cd /Users/jerry/Desktop/product/duanju-dreamfactory/plugins/comic-studio && node --experimental-strip-types --test test/`
+Run: `cd /Users/jerry/Desktop/product/comic-studio/plugins/comic-studio && node --experimental-strip-types --test test/`
 Expected: `# pass 1`（如 strip-types 报错则改用 `npx tsc -p . && node --test dist-test/`，先把 test 目录 tsc 到 dist-test，命令写进 package.json 再跑）。
 
 ---
@@ -512,7 +512,7 @@ Expected: `# pass 1`（如 strip-types 报错则改用 `npx tsc -p . && node --t
 
 - [ ] **Step 2: 重建 ark 并验证**
 
-Run: `cd /Users/jerry/Desktop/product/duanju-dreamfactory/plugins/ark && npx tsc -p .`
+Run: `cd /Users/jerry/Desktop/product/comic-studio/plugins/ark && npx tsc -p .`
 Expected: 无类型错误（`ctx.get` 返回类型已由 ark 的 `declare module` 覆盖）。
 重启 dsh web 后，在对话 Agent 里调用 `ark_character_create`（任意角色名+外貌），Expected：正常建档，不再报 `cannot get property "objectStorage" without inject`。
 
@@ -528,7 +528,7 @@ Expected: 无类型错误（`ctx.get` 返回类型已由 ark 的 `declare module
 
 - [ ] **Step 1: 先读官方产物确定 codec 结构**
 
-Run: `cat /Users/jerry/Desktop/product/duanju-dreamfactory/node_modules/@deepseek-ai/dsh-message-feedback/lib/typert.remote-client.js`
+Run: `cat /Users/jerry/Desktop/product/comic-studio/node_modules/@deepseek-ai/dsh-message-feedback/lib/typert.remote-client.js`
 读完全文，记录：`TYPERT_REMOTE` 的 descriptors 字段（id 格式 `<pkg>#<service>/<method>`、service、namespace、method、invocation、parameters 的 `{name, wire, source, codec}` 中 codec 具体结构、result 结构）。本任务按其格式手写我们自己的版本（codec 用 `schemastery` 的 `Schema.toJSON()` 输出或照抄官方 codec 对象结构）。
 
 - [ ] **Step 2: 写 typert.remote-client.js（客户端贡献，方法清单见 Step 3）**
@@ -1582,7 +1582,7 @@ export function StudioView({ api }: { api: StudioApi }) {
   if (env && !env.arkKey) {
     return <div style={{ padding: 24, color: '#b45309' }}>
       <h2>⚠️ 缺少 ARK_API_KEY</h2>
-      <p>请在 <code>/Users/jerry/Desktop/product/duanju-dreamfactory/.env</code> 配置火山方舟密钥后重启 dsh web（<code>npm run web</code>）。生成分镜图/视频都需要它。</p>
+      <p>请在 <code>/Users/jerry/Desktop/product/comic-studio/.env</code> 配置火山方舟密钥后重启 dsh web（<code>npm run web</code>）。生成分镜图/视频都需要它。</p>
     </div>
   }
 
@@ -1758,7 +1758,7 @@ Run: `cd plugins/comic-studio && npm run build`
 
 Run:
 ```bash
-cd /Users/jerry/Desktop/product/duanju-dreamfactory/plugins/comic-studio && node --experimental-strip-types --test test/
+cd /Users/jerry/Desktop/product/comic-studio/plugins/comic-studio && node --experimental-strip-types --test test/
 ```
 Expected: 全部 pass。
 
