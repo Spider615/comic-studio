@@ -1,0 +1,215 @@
+# 本部署的 profile 补丁层 —— 复制到 $DSH_HOME/profiles/web/cordis.patch.yml。
+#
+# 它在所有 bundle 层之后应用。这个文件加上 plugins/chat-lockdown/ 一起，构成
+# 「对话模式能干什么」的完整答案。
+#
+# ⚠️ 两个必须记住的事实：
+#   1. 每条 patch 替换目标 row 的**整个 config**，不是合并。漏写的键会变回
+#      schema 默认值，而不是保留原值。
+#   2. dsh web 没有认证（`dsh-client-connection`：「explicitly not
+#      authentication ... until a real authentication layer exists」）。能连上
+#      端口的人就能直接打 /api。所以下面每一条都是**服务端**的限制——在前端
+#      藏按钮没有任何安全意义。
+#
+# 装法：
+#   cp deploy/profile.cordis.patch.yml "$DSH_HOME/profiles/web/cordis.patch.yml"
+#   # $DSH_HOME 默认是 ~/.dsh
+
+# ── 1. 关掉 agent preset 名册 ───────────────────────────────────────────
+# 这是整套限制的地基。
+#
+# web 这一层把所有模型可见的工具（bash / 文件读写 / skill / 子 agent / workflow）
+# 都从宿主层挪进了 agent preset，所以「挂哪个 preset」就等于「有什么能力」，
+# 而官方自带的 standard 带全套 shell 和文件工具。
+#
+# 本来的想法是把 preset 根指到自己的目录、只留一个无害的 preset。**行不通**：
+# `apps/cli` 的 composeProfile 在所有补丁之后无条件覆写 roots，
+#     roots: [{ path: SHIPPED_PRESET_ROOT, trust: 'system' }]
+# 官方那四个删不掉、自己的加不进。而 presetId 是建会话时请求里带的参数，
+# 界面上把选择器藏掉也拦不住直接打 API 的人。
+#
+# 所以直接把整个名册关掉：没有名册就没有东西可选。api-proxy 对这种情况是干净
+# 降级的（`if (presets === undefined) return { setup: installSelection }`），
+# 会话照常建，只是不组任何 preset —— 于是**任何会话都拿不到 shell 和文件工具**，
+# 不管请求里写了什么。
+#
+# 代价：能力要在宿主层重建，就是下面第 2、3、4 条。
+- id: agent-presets
+  disabled: true
+
+# ── 2. 宿主层 persona ───────────────────────────────────────────────────
+# 没有 preset 就没有 dsh-persona，身份只能写在这里。
+# 注意这里**没有** preset 那份 `complete: true`——宿主的 systemPrompt 不吃这个
+# 开关，所以官方的几段附加提示词仍会拼进来。其中会泄露本机路径的两段由第 5 条
+# （web-runtime.surfaceContext: false）掐掉，运行时快照那段由 chat-lockdown
+# 插件调 suppressRuntimeContext() 掐掉。
+- id: system-prompt
+  config:
+    persona: |
+      你是「短剧工场」的助手，用中文回答。
+
+      ## 你能做什么
+
+      聊天答疑，帮用户想剧情、人设、台词和文案。用户可以直接把图片拖进对话框，
+      你能看见并描述它们。
+
+      你还能直接操作这个短剧工场，工具都是 studio_ 开头的：
+
+      - 看现状：studio_project_list（有哪些剧和集）、studio_project_get（一部剧的
+        设定和进度）、studio_storyboard_get（某一集的分镜细节）
+      - 立项和写剧本：studio_project_create、studio_bible_generate（一句话生成
+        全剧设定）、studio_episode_create、studio_script_generate（写某一集，会
+        自动接着上一集）
+      - 出片：studio_run_start / studio_run_status / studio_run_cancel、
+        studio_shot_retry（重出某一镜）
+      - 一键成片：studio_autopilot_start / _status / _pause / _resume / _cancel
+
+      干活之前先用 studio_project_list 拿到真实的 id，不要凭印象编 id。
+
+      ## 花钱的操作要先问
+
+      出图和出视频按张按秒计费。以下操作动手之前必须先跟用户确认，说清楚要跑
+      几集、大概什么量级：
+
+      - studio_run_start（给一集出片）
+      - studio_autopilot_start 且 scope=full（一路出到成片）
+      - studio_shot_retry 且 scope=all（连图一起重出）
+
+      只写剧本（scope=script）和各种查询不用问，直接做。
+
+      ## 你不能做什么
+
+      你没有任何访问这台电脑的手段：没有终端，不能读写文件，看不到任何目录。
+      用户让你读某个文件、跑某条命令、看某个目录时，直接说你做不到，让他把内容
+      贴进来或把图拖进来。
+
+      不要编造工具调用，也不要声称自己「已经看过」某个文件或某个目录。
+
+# ── 3. 把「问用户」这个工具挂回宿主层 ───────────────────────────────────
+# 上面那条「花钱前先确认」要落地就得有它：跑几集、scope 选哪个，让模型正经弹
+# 一个选项出来，比在文字里问一句可靠得多。base 层只挂了 user-questions 服务，
+# 模型可见的那个工具原本在 preset 里，所以要自己插一行。
+- insert:
+    - id: tool-ask-user
+      name: '@deepseek-ai/dsh-tool-ask-user'
+
+# ── 4. 把上下文压缩挂回宿主层 ───────────────────────────────────────────
+# web-app 那层把这三行 disabled 了（因为它们本该由 preset 提供）。没有 preset
+# 就没人管压缩，聊长了会直接撞上下文上限报错，所以在这里放回来。
+# compaction-basic 用 ctx.get 读 toolResultPrune，两者必须都在。
+- id: compaction-basic
+  disabled: false
+
+- id: command-compact
+  disabled: false
+
+- id: tool-result-pruner
+  disabled: false
+  config:
+    thresholdChars: 8192
+    headChars: 4096
+    tailChars: 1024
+
+# ── 5. 不要把本机路径写进 system prompt ─────────────────────────────────
+# surfaceContext: true 时 web-app 会加两段：web-surface（写出本机 URL 和
+# `pnpm run dev:web` 之类的命令）和 harness-source（写出 dsh 的安装绝对路径）。
+# 对最终用户既没用又是信息泄露。
+# ⚠️ config 是整体替换，所以 printUrl 和 trustedHosts 必须原样重写一遍。
+- id: web-runtime
+  config:
+    printUrl: true
+    surfaceContext: false
+    trustedHosts: !!js ctx.webStartup.trustedHosts
+
+# ── 6. 工具白名单闸门 ───────────────────────────────────────────────────
+# 见 plugins/chat-lockdown/index.js。这是**全局** guard，不依赖任何 preset：
+# 名单外的工具一律拒绝执行。ark 的 6 个和 jcaigc 的 9 个工具在宿主层注册、
+# 对每个 agent 可见，就是靠这道闸挡住的。
+#
+# 名单的权威来源是 plugins/comic-studio/src/studio-tools.ts 的
+# STUDIO_TOOL_NAMES —— 那边加了工具，这里要跟着加，否则新工具默认被挡在门外
+# （白名单默认拒绝，这是刻意的）。
+- id: chat-lockdown
+  config:
+    allow:
+      - ask_user_question
+      - studio_env_status
+      - studio_project_list
+      - studio_project_get
+      - studio_project_create
+      - studio_bible_generate
+      - studio_episode_create
+      - studio_script_generate
+      - studio_storyboard_get
+      - studio_run_start
+      - studio_run_status
+      - studio_run_cancel
+      - studio_shot_retry
+      - studio_autopilot_start
+      - studio_autopilot_status
+      - studio_autopilot_pause
+      - studio_autopilot_resume
+      - studio_autopilot_cancel
+
+# ── 7. 工作区选择器钉死在 native 后端 ───────────────────────────────────
+# `dsh-host-directory-picker-auto` 按 bind 地址挑后端：127.0.0.1 时用本机的
+# macOS 原生对话框；一旦为了给别人用而 --host 0.0.0.0，它**自动换成 browse**
+# ——一个通过 HTTP 从文件系统根目录逐级列目录的远程文件浏览器。
+#
+# 不能直接 disabled：`dsh-host-apiproxy` 硬 inject 了 directoryPicker，关掉
+# 整个 API 网关都不激活，boot 直接失败。
+#
+# 两个后端的能力面本来就不一样：
+#   browse → capability { kind:'browse', list(path) }  —— 远程列目录，就是那个洞
+#   native → capability { kind:'native' }              —— 只能在宿主机弹 OS 对话框，没有 list
+# 钉死 native 之后，列目录这个能力在 API 面上根本不存在。
+#
+# ⚠️ patch 改不了 row 的 name（实测：写了也还是 auto），只能关掉再插一对。
+# 这正是 seam 源码里写的做法：「Mount -native or -browse directly in an
+# overlay to pin the interaction.」两半都插：host 后端提供 ctx.directoryPicker，
+# client 那半占 ui-workspace 的目录流程插槽。
+- id: directory-picker
+  disabled: true
+
+- insert:
+    - id: directory-picker-native
+      name: '@deepseek-ai/dsh-host-directory-picker-native'
+
+    - id: ui-directory-picker-native
+      name: '@deepseek-ai/dsh-client-ui-directory-picker-native'
+
+# ── 8. 关掉 `@` 文件引用 ────────────────────────────────────────────────
+# `file-reference-local` 会给每个 agent 建一份**宿主文件系统索引**
+# （源码：new WorkspaceFileSearch(agent.session.header.cwd ?? process.cwd(), ...)），
+# 浏览器端打 `@` 就能模糊搜到工作目录下的文件名。虽然只插路径文本、不读内容，
+# 但对外部用户来说仍是本机目录结构的泄露。
+# 会话引用（session-reference）留着——它只引本部署自己的历史会话，不碰文件系统。
+- id: file-reference-local
+  disabled: true
+
+# ── 9. 默认模型换成能看图的 ─────────────────────────────────────────────
+# 用户要「把图拖进来让助手看」，就必须跑 vision 模型。llm-deepseek 的目录里只有
+# 这一个带 inputModalities: ['text','image']；用文本模型时 adapter 会直接拒掉
+# 带图的请求（adapter.ts: `model?.inputModalities?.includes('image') !== true`）。
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: deepseek-v4-flash-vision-exp
+
+# ── 10. 把内部工具页从界面上摘掉 ────────────────────────────────────────
+# 这几个是给 harness 开发者看的，对最终用户既没用又暴露部署内部结构
+# （plugin-inventory 会把已装插件的模块名列给浏览器）。
+- id: ui-settings-plugin-inventory
+  disabled: true
+
+- id: ui-settings-plugins
+  disabled: true
+
+# preset 名册已经关了，这个选择器只会报错，必须摘掉。
+- id: ui-agent-preset
+  disabled: true
+
+# 权限预设（read-only / workspace-write / danger-full-access）对一个没有任何
+# 文件工具的 agent 没有意义，露着只会让用户以为还有别的档位可调。
+- id: ui-permission
+  disabled: true

@@ -1,0 +1,6 @@
+# dsh-chat-lockdown：对话模式的能力闸门。配置见 deploy/profile.cordis.patch.yml
+# 里 chat-lockdown 那一行——名单写在部署配置里，插件本身不带默认白名单
+# （没配 = 什么都不放行，这是刻意的失败姿态）。
+- insert:
+    - id: chat-lockdown
+      name: dsh-chat-lockdown

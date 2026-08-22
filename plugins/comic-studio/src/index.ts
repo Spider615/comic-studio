@@ -1,6 +1,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import { ComicStudioService } from './service.js'
 import { installMediaRoute } from './media-route.js'
+import { installStudioTools } from './studio-tools.js'
+import { ensureChatWorkspace } from './chat-workspace.js'
 
 export const name = 'comic-studio'
 
@@ -11,5 +13,20 @@ export const inject = ['llm', 'webServer']
 export function apply(ctx: Context) {
   ctx.plugin(ComicStudioService)
   ctx.effect(() => installMediaRoute(ctx))
+
+  // 模型可见的工场工具。单独 inject 而不是直接调：`tools` 在某些组合里可能
+  // 不存在（比如只跑服务端的 profile），而 comicStudio 是上面 ctx.plugin 之后
+  // 才发布的——两个都等到了再装，装不上就整块不装，不会让 apply 因为一个可选
+  // 能力而失败。
+  ctx.inject(['tools', 'comicStudio'], (toolCtx) => { installStudioTools(toolCtx) })
+
+  // 备好对话用的工作区，省掉用户点「Choose workspace」那一步（见 chat-workspace.ts）。
+  // 失败只警告不抛：工作区是体验问题，不该把整个插件拖挂。
+  ctx.inject(['workspaceRegistry'], (wsCtx) => {
+    void ensureChatWorkspace(wsCtx).catch((e: unknown) => {
+      console.warn('[dsh-comic-studio] 对话工作区准备失败，用户仍需手动选择：', e)
+    })
+  })
+
   console.log('[dsh-comic-studio] plugin loaded')
 }

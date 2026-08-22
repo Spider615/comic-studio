@@ -9,10 +9,12 @@
   "scripts": {
     "web": "set -a && . ./.env && set +a && dsh web",
     "headless": "set -a && . ./.env && set +a && dsh --profile headless",
-    "dump-config": "dsh --profile web --dump-config"
+    "dump-config": "dsh --profile web --dump-config",
+    "sessions": "node scripts/sessions.mjs"
   },
   "dependencies": {
-    "@deepseek-ai/dsh": "0.1.0-rc.7"
+    "@deepseek-ai/dsh": "0.1.1-rc.2",
+    "@img/sharp-darwin-arm64": "^0.35.3"
   },
   "devDependencies": {
     "@types/node": "^26.2.0",

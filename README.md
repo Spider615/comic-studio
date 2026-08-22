@@ -12,7 +12,15 @@
 |---|---|
 | Node | `^22.19 \|\| >=24`（官方 `AGENTS.md` 声明）——本机默认的 v18 **跑不了** |
 | 本项目使用 | v22.23.1（见 `.nvmrc`，nvm 已装） |
-| 锁定版本 | `@deepseek-ai/dsh@0.1.0-rc.7` |
+| 锁定版本 | `@deepseek-ai/dsh@0.1.1-rc.2` |
+
+> `0.1.1-rc.2` 的 `dsh-attachment-local` 把 **`sharp` 作为硬依赖**（不是 optional），
+> 加载不了会直接 boot 失败。npm 在 npmmirror 上有时只装到 `@img/sharp-libvips-darwin-arm64`
+> 而漏掉绑定包，遇到 "Could not load the sharp module" 时补一句：
+>
+> ```sh
+> npm i --include=optional --os=darwin --cpu=arm64 @img/sharp-darwin-arm64
+> ```
 
 ## 启动
 
@@ -26,15 +34,78 @@ Web UI: http://127.0.0.1:3080
 
 换端口：`npx dsh web --port 8080`（`--port` 是 web app 自己的参数，要放在 `web` 之后）。
 
-## 首次使用三步
+## 首次使用两步
 
 1. **填 API key** — Settings → Models → DeepSeek 卡片，粘贴 [platform.deepseek.com](https://platform.deepseek.com/) 的 key，保存。改完立即生效，不用重启。
-2. **选工作区** — 点 Choose workspace，加一个项目目录。没选工作区之前对话框是禁用的。
-3. **发任务** — 例如「Summarize this repository and identify its main packages.」
+2. **直接说话** — 例如「帮我开一部都市悬疑短剧」。
+
+> 不用再选工作区了：`plugins/comic-studio/src/chat-workspace.ts` 会在启动时把
+> `$DSH_HOME/comic-studio/workspace/` 备好并登记成工作区。原版 dsh 在没选工作区
+> 时输入框是只读的（placeholder 就是 "Choose a workspace to start"），而且这不只是
+> 前端的事——官方注释写着「the Host refuses a prompt it cannot route」，所以只能
+> 替用户把工作区准备好，藏按钮没用。
 
 ### 密钥存在哪
 
 写入 `$DSH_HOME/.credentials.yaml`（本机 `$DSH_HOME` = `~/.dsh`），settings 里只留一个凭据引用。UI 是**只写**的：保存后页面只拿得到脱敏描述符，拿不到明文。
+
+## 对话模式的能力边界
+
+这台机器是给别人用的，所以对话模式**不能**变成一条探索本机文件系统的通道。原版 dsh web 的默认组合恰恰是可以的，因此本目录做了一层收口。
+
+### 前提：dsh web 没有认证
+
+`packages/client/connection/src/index.ts` 原文：
+
+> `trustedHosts` is a DNS-rebinding fence, **explicitly not authentication**, so the whole configuration plane stays loopback-same-origin **until a real authentication layer exists**.
+
+Host fence 只防 DNS rebinding。**能连上端口的人就能直接打 `/api` 建会话、发提示词、指定 preset。** 所以在前端藏按钮、隐藏入口，一点安全意义都没有 —— 边界必须落在服务端组合上。
+
+### 两条反直觉的事实
+
+**① 官方沙箱只管写，不管读。** `packages/fs/fs-sandbox/src/index.ts`：
+
+> Reads pass through untouched: **every mode permits reading.**
+
+`DSH_PERMISSION_MODE=read-only` 挡的是修改，不是读取。所以 `read_file` / `grep` / `bash` 这类**收路径**的通用工具，只要给出去一个，就等于交出整台机器的读权限。没有「只给一点点」的档位。
+
+**② agent preset 锁不住能力。** web 这层把所有模型可见工具都挪进了 preset，看起来「换个只带无害工具的 preset」就行。实测不行 —— `apps/cli` 的 `composeProfile` 在**所有补丁之后**无条件覆写 roots：
+
+```js
+if (rows.has("agent-presets")) composedOverlays.push({
+  id: "agent-presets",
+  config: { ...rows.get("agent-presets")?.config ?? {},
+            roots: [{ path: SHIPPED_PRESET_ROOT, trust: "system" }] }
+});
+```
+
+自己的 preset 根加不进、官方的 `standard`（带全套 shell + 文件工具）删不掉，而 `presetId` 是建会话请求里的参数。
+
+### 于是本部署这么做
+
+| 做法 | 在哪 |
+|---|---|
+| **整个关掉 preset 名册**（没有名册就没有东西可选，任何会话都拿不到 shell 和文件工具） | `deploy/profile.cordis.patch.yml` §1 |
+| 能力在宿主层重建：persona、`ask_user_question`、上下文压缩 | 同上 §2–4 |
+| **全局工具白名单**（不依赖任何 preset，名单外一律拒绝执行） | `plugins/chat-lockdown/` |
+| 手脚接在**工场**上：17 个 `studio_*` 工具，全部按 id 寻址、不收路径 | `plugins/comic-studio/src/studio-tools.ts` |
+| 工作区选择器钉死在 `native` 后端（`browse` 后端有 `list(path)`，是远程列目录） | §7 |
+| 关掉 `@` 文件引用（它会给浏览器一份宿主文件名索引） | §8 |
+| 不让本机路径写进 system prompt | §5 + `chat-lockdown` 的 `suppressRuntimeContext()` |
+
+装配置：
+
+```sh
+cp deploy/profile.cordis.patch.yml "$HOME/.dsh/profiles/web/cordis.patch.yml"
+```
+
+### 加了新工具怎么办
+
+`chat-lockdown` 是**白名单**，默认拒绝。往 `studio-tools.ts` 加了工具，必须同步加进 `deploy/profile.cordis.patch.yml` 的 `chat-lockdown.allow`，否则新工具会被挡在门外（这是刻意的失败方向）。
+
+### 仍然要你自己做的一件事
+
+上面这些限制的是**这个 agent 能干什么**，不是**谁能访问**。dsh 没有认证层，所以给别人用时：绑 `127.0.0.1`，前面套一层带认证的反代（Cloudflare Access / Tailscale / nginx basic auth）。直接 `--host 0.0.0.0` 等于把一个无认证的控制面挂到局域网上。
 
 ## 其他入口模式
 
@@ -66,12 +137,17 @@ npx dsh web --help                           # web app 的帮助（跟上面不�
 
 | 插件 | 说明 |
 |---|---|
+| `plugins/comic-studio/` | **短剧工场**（TS + 客户端 UI）：项目=一部剧、剧集=第 N 集的两级工作台，写剧本 / 出图 / 出片 / 拼成片，含「一键成片」编排器。另注册 17 个 `studio_*` 工具给对话模式指挥 |
+| `plugins/chat-lockdown/` | **能力闸门**（JS）：宿主层的全局工具白名单，名单外一律拒绝执行。见上文「对话模式的能力边界」 |
+| `plugins/ark/` | 火山方舟生成能力（TS）：文生图 + 图生视频，工场通过 `ctx.get('ark')` 用它的**服务** |
+| `plugins/jcaigc/` | **剪映路线**（TS）：接简创AIGC 草稿 API。可人工精修，但要 Windows 渲染机且全局串行。见 [README](plugins/jcaigc/README.md) |
+| `plugins/object-storage/` | S3 兼容对象存储（TS），供 ark 镜像素材 |
+| `plugins/comic-ffmpeg/` | **ffmpeg 路线**（TS）：本地渲染。见 [README](plugins/comic-ffmpeg/README.md) |
 | `plugins/hello/` | 最小样例（JS），注册一个 `greet` 工具，用来验证链路 |
-| `plugins/jcaigc/` | **剪映路线**（TS）：接简创AIGC 草稿 API，7 个工具。可人工精修，但要 Windows 渲染机且全局串行。见 [README](plugins/jcaigc/README.md) |
-| `plugins/comic-studio/` | **短剧工场**（TS + 客户端 UI）：项目=一部剧、剧集=第 N 集的两级工作台，写剧本 / 出图 / 出片 / 拼成片，含「一键成片」编排器 |
-| `plugins/comic-ffmpeg/` | **ffmpeg 路线**（TS）：本地渲染，4 个工具。Linux 可跑、可并行、无外部计费。见 [README](plugins/comic-ffmpeg/README.md) |
 
-两条出片路径并存，agent 按需选：全自动批量出片走 `video_*`，需要人工精修走 `draft_*`。
+前四个在 profile 的 bundles 里；`comic-ffmpeg` 和 `hello` **不再挂载** —— 工场自己 spawn ffmpeg（`ffmpeg-render.ts`），而它们注册的工具会进全局层、被对话 agent 看见，挂着只是白白扩大攻击面。要用回来 `dsh plugin add` 一句就行。
+
+> ⚠️ `ark` 和 `jcaigc` **不能**摘：`ark-adapter.ts:10` 和 `jcaigc-adapter.ts:21` 是 `ctx.get('ark')` / `ctx.get('jcaigc')`，工场用的是这两个插件提供的服务。它们注册的 15 个模型可见工具由 `chat-lockdown` 挡住。
 
 ### 已验证的开发链路
 
