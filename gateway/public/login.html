@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梦序</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  /* 亮暗两套。跟 dsh 外壳一样跟随系统，免得登录页和登录后差一个色温。 */
+  :root {
+    --bg: #F7F9FD; --card: #FFFFFF; --ink: #1B2233; --muted: #6B7691;
+    --line: #E3E9F5; --brand: #5E79D4; --brand-ink: #FFFFFF;
+    --danger-bg: #FDECEC; --danger-ink: #A32B2B; --danger-line: #F3C8C8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10141F; --card: #171D2B; --ink: #E8EDF8; --muted: #97A2BC;
+      --line: #26304A; --brand: #7B93E4; --brand-ink: #0E1220;
+      --danger-bg: #2E1A1C; --danger-ink: #F0A9A9; --danger-line: #4B2A2E;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  .card {
+    width: 100%; max-width: 380px; padding: 40px 32px 32px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(16, 20, 31, .04), 0 12px 32px rgba(16, 20, 31, .06);
+    text-align: center;
+  }
+  .mark { width: 64px; height: 64px; margin: 0 auto 16px; display: block; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; letter-spacing: .04em; }
+  .tagline { margin: 0 0 28px; color: var(--muted); font-size: 13px; }
+  .btn {
+    display: block; width: 100%; padding: 11px 16px; border: 0; border-radius: 10px;
+    background: var(--brand); color: var(--brand-ink);
+    font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+    transition: filter .15s ease;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .field {
+    display: block; width: 100%; margin-bottom: 10px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--ink); font: inherit;
+  }
+  .error {
+    margin: 0 0 20px; padding: 10px 12px; text-align: left; font-size: 13px;
+    background: var(--danger-bg); color: var(--danger-ink);
+    border: 1px solid var(--danger-line); border-radius: 10px;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .note { margin: 20px 0 0; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <svg class="mark" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="mengxu-gradient" x1="34" y1="36" x2="145" y2="146" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#93B8F4"/><stop offset="0.48" stop-color="#5E79D4"/><stop offset="1" stop-color="#6D66C9"/>
+        </linearGradient>
+      </defs>
+      <path d="M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79"
+            stroke="url(#mengxu-gradient)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>梦序</h1>
+    <p class="tagline">一句话立项，量产 AI 短剧</p>
+    <!--ERROR-->
+    <!--ACTION-->
+    <p class="note"><!--NOTE--></p>
+  </main>
+</body>
+</html>
