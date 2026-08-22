@@ -9,15 +9,21 @@
 | 侧边栏左上角 / 收起态轨道 | 鲸鱼 | 梦序图形标 |
 | 侧边栏字标 | deepseek 字标（SVG 路径） | 「梦序」 |
 | 空会话首屏大标题左侧 | 鲸鱼 | 梦序图形标 |
+| 空会话首屏大标题 | `探索未至之境` + `预览版` 角标 | `梦序AI`（角标隐藏） |
 | 浏览器标签页 | `DeepSeek Harness` | `梦序`（有会话时 `会话标题 — 梦序`） |
 | `/favicon.svg` | 鲸鱼 | 梦序图形标（纯色） |
 | `/manifest.webmanifest` | `DeepSeek Harness` / `DSH` | `梦序` + 雾蓝底应用图标 |
 
-**没有换**：首屏那句「探索未至之境」和「预览版」角标。它们是
-`@deepseek-ai/dsh-client-ui-conversation` 的 locale 词条，而 locale 服务的
-`register()` 对同一个 namespace + 语言重复注册是**抛错**而不是覆盖
-（`locale namespace "conversation" already has locale "zh"`），没有干净的
-覆盖口。要动只能改 node_modules 里的 bundle，升级即失效——所以留着。
+**首屏大标题是唯一一处没有接缝的**：`探索未至之境` 和 `预览版` 在 HeroShell 里
+直接写成 `t('hero.headline')` / `t('hero.preview')`，既没有插槽也没有配置；locale
+那条路同样堵着——`register()` 对同一个 namespace + 语言重复注册是**抛错**而不是
+覆盖（`locale namespace "conversation" already has locale "zh"`）。所以这一处是从
+我们自己占的 mark 插槽出发，`closest()` 到同一行的 grid，改掉后面两个兄弟节点
+（角标只 display:none 不摘除——那些节点归 React 管），并用 MutationObserver 顶住
+重渲染。类名匹配不上就只打一条 warning，不动手。
+
+代价写在这里：**这一处会随官方改版静默失效**（表现是首屏又出现「探索未至之境」，
+控制台有 warning）。升级 rc 版本后记得看一眼首屏。其余五处都走正式接缝，不受影响。
 
 ## 接缝
 

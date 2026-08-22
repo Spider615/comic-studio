@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
     var module = { exports: {} }
     var exports = module.exports
 
+    const React = require('react')
     const { jsx } = require('react/jsx-runtime')
 
     /** 产品名。字标用它，标签页兜底也用它。 */
@@ -29,6 +30,9 @@ window.__ModuleLoader__.load({
 
     /** 官方写死在 ui-renderer 里的产品名，document.title 里要把它换掉。 */
     const OFFICIAL_TITLE = 'DeepSeek Harness'
+
+    /** 空会话首屏的大标题。官方那句是「探索未至之境」。 */
+    const HERO_HEADLINE = '梦序AI'
 
     /** 主标中心路径（180 画板，线宽 22，圆头圆角）。见设计规范 2. */
     const MARK_PATH = 'M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79'
@@ -43,8 +47,9 @@ window.__ModuleLoader__.load({
      * 品牌图形标。宿主传 size（侧边栏 24、首屏 34）和可选的 className
      * （首屏那个类只管 transform-origin 和 hover 动画，不设颜色）。
      */
-    function MengxuMark({ size = 24, className }) {
+    function MengxuMark({ size = 24, className, svgRef }) {
       return jsx('svg', {
+        ref: svgRef,
         width: size,
         height: size,
         viewBox: MARK_VIEW_BOX,
@@ -59,6 +64,63 @@ window.__ModuleLoader__.load({
           strokeLinejoin: 'round',
         }),
       })
+    }
+
+    /**
+     * 首屏大标题：把「探索未至之境 + 预览版」换成产品名。
+     *
+     * ── 为什么是 DOM 而不是插槽或 locale ────────────────────────────────
+     * 这两段文字在 `@deepseek-ai/dsh-client-ui-conversation` 的 HeroShell 里
+     * 直接写成 `t('hero.headline')` / `t('hero.preview')`，既没有插槽也没有配置。
+     * locale 那条路也是堵的：`register()` 对同一个 namespace + 语言重复注册是
+     * **抛错**而不是覆盖（`locale namespace "conversation" already has locale "zh"`），
+     * 没有覆盖口。剩下的选择只有两个——改 node_modules 里的 bundle（`npm ci`
+     * 一次就没了，且升级静默失效），或者从我们自己占的那个插槽出发去改同一行
+     * 里的兄弟节点。这里选后者：改动留在本插件内，重装依赖不会把品牌打回原形。
+     *
+     * ── 锚点 ────────────────────────────────────────────────────────────
+     * 首屏那一行的结构是（外层 grid，三列 34px auto auto）：
+     *
+     *     div.headline
+     *     ├─ span.fishHitbox → div（插槽外壳）→ svg   ← 我们的标
+     *     ├─ span.headlineText  "探索未至之境"
+     *     └─ span.previewBadge  "预览版"
+     *
+     * 所以从自己的 <svg> 往上 closest 到那个 grid，再改后面两个兄弟。类名是
+     * CSS module 的哈希（pXSMma_headline），但哈希里保留了源码里的类名，用
+     * 子串匹配比写死整串稳；匹配不到就只警告不动手。
+     *
+     * 角标不删只 display:none —— 那几个节点归 React 管，摘掉会让它卸载时
+     * 找不到子节点而抛错。三列的 grid 少了第三列还留着 10px 列间距，会把
+     * 居中的标题往左推 5px，所以同时把列模板改成两列（这个 style 是我们写的，
+     * React 不会来动它）。
+     */
+    function takeOverHeadline(svg) {
+      const headline = svg?.closest('[class*="headline"]')
+      const kids = headline === null || headline === undefined ? [] : [...headline.children]
+      if (kids.length < 3) {
+        console.warn('[mengxu-brand] 首屏标题结构变了，标题与角标保持官方原样')
+        return undefined
+      }
+      const [, text, badge] = kids
+      const apply = () => {
+        if (text.textContent !== HERO_HEADLINE) text.textContent = HERO_HEADLINE
+        if (badge.style.display !== 'none') badge.style.display = 'none'
+        if (headline.style.gridTemplateColumns !== '34px auto') headline.style.gridTemplateColumns = '34px auto'
+      }
+      apply()
+      // 语言切换等重渲染会把官方文案写回来，观察者负责再改一次。
+      // 不会自激：apply 里三个判断在改完之后都不成立。
+      const observer = new MutationObserver(apply)
+      observer.observe(headline, { childList: true, characterData: true, subtree: true })
+      return () => observer.disconnect()
+    }
+
+    /** 首屏那个标：图形跟侧边栏同一个，外加接管同一行的标题与角标。 */
+    function HeroBrandMark({ size, className }) {
+      const ref = React.useRef(null)
+      React.useEffect(() => takeOverHeadline(ref.current), [])
+      return jsx(MengxuMark, { size, className, svgRef: ref })
     }
 
     /**
@@ -118,7 +180,7 @@ window.__ModuleLoader__.load({
           ctx.slots.inject('conversation.hero.brand.mark', function* () {
             yield ctx.slots.register({ name: 'sidebar.brand.mark' }, MengxuMark)
             yield ctx.slots.register({ name: 'sidebar.brand.name' }, MengxuName)
-            yield ctx.slots.register({ name: 'conversation.hero.brand.mark' }, MengxuMark)
+            yield ctx.slots.register({ name: 'conversation.hero.brand.mark' }, HeroBrandMark)
           })))
     }
 
