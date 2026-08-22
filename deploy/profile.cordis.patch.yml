@@ -211,5 +211,22 @@
 
 # 权限预设（read-only / workspace-write / danger-full-access）对一个没有任何
 # 文件工具的 agent 没有意义，露着只会让用户以为还有别的档位可调。
+#
+# 预设里只有两个字段，在本部署里两个都落空：
+#   sandbox  → 约束的是 bash 执行器，而 tool-bash / tool-pwsh 都已 disabled
+#   approval → 只有工具产生 `ask` 决定时才生效，而白名单里 18 个工具没有一个
+#              声明审批，chat-lockdown 的 guard 只有放行/拒绝两态，不产生 ask
+# 也就是说三档之间零行为差异。它本来也不是安全边界——preset 是建会话请求里的
+# 参数，谁都能指定，而官方沙箱「every mode permits reading」。
+#
+# ⚠️ 要摘干净得关**两个** row，官方有两处权限入口（ui-conversation 源码原话：
+# 「both permission surfaces use the product label `Full access`」）：
+#   · ui-permission —— 设置页那半
+#   · permission    —— 宿主的预设服务；输入框上那枚芯片是 ui-conversation 自带
+#                      的，只有宿主这行没了（value === undefined）它才不渲染
+# 只关上面一个的话，输入框里的 Full access 芯片照常显示。
 - id: ui-permission
+  disabled: true
+
+- id: permission
   disabled: true
