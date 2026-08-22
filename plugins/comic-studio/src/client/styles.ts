@@ -47,10 +47,10 @@ export const STUDIO_CSS = `
   border-bottom:1px solid var(--dsw-alias-border-l1);
 }
 .cs-brand{display:flex;align-items:center;gap:8px;flex:none;font-size:15px;font-weight:600;letter-spacing:.01em}
-.cs-brand-mark{
-  width:26px;height:26px;border-radius:9px;display:grid;place-items:center;flex:none;
-  background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);
-}
+/* 品牌标直接露出图形本身，不再套 shell 品牌色的方块底：那个底色是
+   --dsw-alias-brand-primary（DeepSeek 的蓝），套在梦序的标下面等于两个牌子
+   叠在一起。图形自带柔钴蓝，浅色深色两套底上都站得住。 */
+.cs-brand-mark{width:26px;height:26px;display:grid;place-items:center;flex:none}
 .cs-sep{flex:none;width:1px;height:18px;background:var(--dsw-alias-border-l2)}
 .cs-crumbs{display:flex;align-items:center;gap:6px;min-width:0;flex:1;font-size:13px;color:var(--dsw-alias-label-tertiary)}
 .cs-crumb{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,4 +1,4 @@
-# 短剧梦工厂
+# 梦序
 
 一句话立项，量产 AI 短剧的本机平台：定下剧名 / 主线 / 角色班底 → 按集顺序写剧本（每集接着上一集）→ 逐镜出图、出片、配乐 → 交付剪映草稿或成片 MP4。立项之后可以「一键成片」，把后面整条流程交给它顺序跑完，中途随时暂停 / 继续 / 停止。入口是 dsh web UI 右上角的「短剧工场」。
 
@@ -143,9 +143,10 @@ npx dsh web --help                           # web app 的帮助（跟上面不�
 | `plugins/jcaigc/` | **剪映路线**（TS）：接简创AIGC 草稿 API。可人工精修，但要 Windows 渲染机且全局串行。见 [README](plugins/jcaigc/README.md) |
 | `plugins/object-storage/` | S3 兼容对象存储（TS），供 ark 镜像素材 |
 | `plugins/comic-ffmpeg/` | **ffmpeg 路线**（TS）：本地渲染。见 [README](plugins/comic-ffmpeg/README.md) |
+| `plugins/mengxu-brand/` | **品牌**（JS）：把外壳的 DeepSeek 鲸鱼和字标换成梦序的标与名，连带标签页标题、favicon、PWA 清单。走官方留的品牌插槽和 `webServer` 钩子，没改 node_modules。见 [README](plugins/mengxu-brand/README.md) |
 | `plugins/hello/` | 最小样例（JS），注册一个 `greet` 工具，用来验证链路 |
 
-前四个在 profile 的 bundles 里；`comic-ffmpeg` 和 `hello` **不再挂载** —— 工场自己 spawn ffmpeg（`ffmpeg-render.ts`），而它们注册的工具会进全局层、被对话 agent 看见，挂着只是白白扩大攻击面。要用回来 `dsh plugin add` 一句就行。
+除 `comic-ffmpeg` 和 `hello` 外都在 profile 的 bundles 里；这两个**不再挂载** —— 工场自己 spawn ffmpeg（`ffmpeg-render.ts`），而它们注册的工具会进全局层、被对话 agent 看见，挂着只是白白扩大攻击面。要用回来 `dsh plugin add` 一句就行。
 
 > ⚠️ `ark` 和 `jcaigc` **不能**摘：`ark-adapter.ts:10` 和 `jcaigc-adapter.ts:21` 是 `ctx.get('ark')` / `ctx.get('jcaigc')`，工场用的是这两个插件提供的服务。它们注册的 15 个模型可见工具由 `chat-lockdown` 挡住。
 
@@ -218,6 +219,7 @@ export function apply(ctx) {
 | 上下文压缩策略 | `ctx.compaction` seam |
 | Web UI 加业务卡片 | `ConversationNodeDefinition`，见 `docs/cookbook/adding-a-conversation-node.md` |
 | 接外部协议 / 自动化客户端 | protocol driver 适配到 `ctx.agents`，参考 `packages/acp/acp` |
+| 换品牌（标 / 产品名 / favicon） | 客户端 `sidebar.brand.mark` / `sidebar.brand.name` / `conversation.hero.brand.mark` 三个插槽，加宿主的 `webServer.tapIndex()` 与精确路由。见 `plugins/mengxu-brand/` |
 
 ### 三角色能力接缝（seam）
 

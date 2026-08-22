@@ -456,6 +456,18 @@ var exports = module.exports;
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("circle", { cx: "8", cy: "8", r: "1.9", stroke: "currentColor", strokeWidth: "1.4" })
       ] });
     }
+    function GlyphMengxu({ size = 24, className }) {
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("svg", { width: size, height: size, viewBox: "10 11 160 160", fill: "none", className, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+        "path",
+        {
+          d: "M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79",
+          stroke: "#5E79D4",
+          strokeWidth: "22",
+          strokeLinecap: "round",
+          strokeLinejoin: "round"
+        }
+      ) });
+    }
 
     // src/client/scriptDraft.ts
     var React3 = __toESM(require("react"), 1);
@@ -1492,7 +1504,7 @@ var exports = module.exports;
                 className: "cs-seg-btn",
                 "data-on": !open2,
                 "aria-pressed": !open2,
-                title: open2 ? "\u56DE\u5230 DeepSeek \u5BF9\u8BDD" : "\u5F53\u524D\uFF1A\u5BF9\u8BDD\u6A21\u5F0F",
+                title: open2 ? "\u56DE\u5230\u5BF9\u8BDD" : "\u5F53\u524D\uFF1A\u5BF9\u8BDD\u6A21\u5F0F",
                 onClick: () => studioMode.close(),
                 children: [
                   /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(GlyphChat, {}),
@@ -2629,8 +2641,8 @@ var exports = module.exports;
     function StudioTopBar({ crumbs, asideOpen, onToggleAside, onOpenProject }) {
       return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("header", { className: "cs-topbar", children: [
         /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-brand", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(GlyphClapper, { size: 15 }) }),
-          "\u77ED\u5267\u5DE5\u573A"
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-brand-mark", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(GlyphMengxu, { size: 24 }) }),
+          "\u68A6\u5E8F"
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-sep" }),
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("nav", { className: "cs-crumbs", children: crumbs === null ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-crumb", children: "\u672A\u9009\u62E9\u9879\u76EE" }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
@@ -2770,10 +2782,10 @@ var exports = module.exports;
       border-bottom:1px solid var(--dsw-alias-border-l1);
     }
     .cs-brand{display:flex;align-items:center;gap:8px;flex:none;font-size:15px;font-weight:600;letter-spacing:.01em}
-    .cs-brand-mark{
-      width:26px;height:26px;border-radius:9px;display:grid;place-items:center;flex:none;
-      background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);
-    }
+    /* \u54C1\u724C\u6807\u76F4\u63A5\u9732\u51FA\u56FE\u5F62\u672C\u8EAB\uFF0C\u4E0D\u518D\u5957 shell \u54C1\u724C\u8272\u7684\u65B9\u5757\u5E95\uFF1A\u90A3\u4E2A\u5E95\u8272\u662F
+       --dsw-alias-brand-primary\uFF08DeepSeek \u7684\u84DD\uFF09\uFF0C\u5957\u5728\u68A6\u5E8F\u7684\u6807\u4E0B\u9762\u7B49\u4E8E\u4E24\u4E2A\u724C\u5B50
+       \u53E0\u5728\u4E00\u8D77\u3002\u56FE\u5F62\u81EA\u5E26\u67D4\u94B4\u84DD\uFF0C\u6D45\u8272\u6DF1\u8272\u4E24\u5957\u5E95\u4E0A\u90FD\u7AD9\u5F97\u4F4F\u3002 */
+    .cs-brand-mark{width:26px;height:26px;display:grid;place-items:center;flex:none}
     .cs-sep{flex:none;width:1px;height:18px;background:var(--dsw-alias-border-l2)}
     .cs-crumbs{display:flex;align-items:center;gap:6px;min-width:0;flex:1;font-size:13px;color:var(--dsw-alias-label-tertiary)}
     .cs-crumb{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

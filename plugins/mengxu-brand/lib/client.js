@@ -1,0 +1,131 @@
+// dsh-mengxu-brand 的浏览器那半：三个品牌插槽 + 标签页标题。
+//
+// ── 为什么是手写的 lib/client.js，没有 src + esbuild ────────────────────
+// 客户端 bundle 的装载协议就是这一个调用：`window.__ModuleLoader__.load({ id,
+// factory })`，factory 内部是一段 CJS（所以要自己声明 module/exports 并在
+// 结尾 return）。dsh-comic-studio 那种带 React 组件树的插件值得上构建链；
+// 这里只有两个 <svg> 和一段文字，一层 jsx() 调用写得完，多一条构建链只是
+// 多一个会忘记跑的步骤。id 必须等于 package.json 的 name——宿主按包名把
+// 这个文件挂到 /plugins/<id>/client.js。
+//
+// ── 图形为什么内联 ──────────────────────────────────────────────────────
+// assets/mengxu-logo.svg 是母版，但界面里的标不该再发一次 HTTP 请求（侧边栏
+// 是首屏元素），所以路径内联在下面。母版换形状时这里要跟着换。
+//
+// ── 颜色为什么写死 #5E79D4 而不是 currentColor ──────────────────────────
+// 官方鲸鱼用 currentColor，在深色主题下会变成白色。梦序的规范里写着「禁止以
+// 纯黑作为品牌主色」，且「小于 64px 统一使用纯色 #5E79D4」——这个蓝在浅色和
+// 深色两套底上都站得住，所以两个主题都用它，不跟随文字色。
+window.__ModuleLoader__.load({
+  id: 'dsh-mengxu-brand',
+  factory: (require) => {
+    var module = { exports: {} }
+    var exports = module.exports
+
+    const { jsx } = require('react/jsx-runtime')
+
+    /** 产品名。字标用它，标签页兜底也用它。 */
+    const PRODUCT_NAME = '梦序'
+
+    /** 官方写死在 ui-renderer 里的产品名，document.title 里要把它换掉。 */
+    const OFFICIAL_TITLE = 'DeepSeek Harness'
+
+    /** 主标中心路径（180 画板，线宽 22，圆头圆角）。见设计规范 2. */
+    const MARK_PATH = 'M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79'
+
+    /** 柔钴蓝：规范 3.2 的小尺寸单色。 */
+    const MARK_COLOR = '#5E79D4'
+
+    /** 图形四周留一倍线宽的安全区，再裁成正方形——与 assets 里两份派生资产同一个取景。 */
+    const MARK_VIEW_BOX = '10 11 160 160'
+
+    /**
+     * 品牌图形标。宿主传 size（侧边栏 24、首屏 34）和可选的 className
+     * （首屏那个类只管 transform-origin 和 hover 动画，不设颜色）。
+     */
+    function MengxuMark({ size = 24, className }) {
+      return jsx('svg', {
+        width: size,
+        height: size,
+        viewBox: MARK_VIEW_BOX,
+        fill: 'none',
+        className,
+        'aria-hidden': 'true',
+        children: jsx('path', {
+          d: MARK_PATH,
+          stroke: MARK_COLOR,
+          strokeWidth: 22,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      })
+    }
+
+    /**
+     * 品牌字标。官方那份是一段 deepseek 的 SVG 路径；中文字标没有必要做成
+     * 图形——外壳的 .brandName 已经给了 18px/600 和字距，直接用文字，主题
+     * 切换和字体回退都不用管。
+     */
+    function MengxuName() {
+      return jsx('span', {
+        style: { whiteSpace: 'nowrap' },
+        children: PRODUCT_NAME,
+      })
+    }
+
+    /**
+     * 标签页标题。
+     *
+     * `@deepseek-ai/dsh-client-ui-renderer` 的 DocumentTitle 里写死了
+     * `productTitle = 'DeepSeek Harness'`，并在每次选中会话变化时重写
+     * `document.title`（有会话时是 `${会话标题} — DeepSeek Harness`）。
+     * 那段没有插槽也没有配置，所以只能在它写完之后改回来：监听 <head> 的
+     * 变动，见到官方名就换成产品名。
+     *
+     * 不会自激：换完之后串里已经没有 OFFICIAL_TITLE，回调再进来什么也不做。
+     */
+    function retitle() {
+      const current = document.title
+      const next = current.includes(OFFICIAL_TITLE)
+        ? current.split(OFFICIAL_TITLE).join(PRODUCT_NAME)
+        : current
+      if (next !== current) document.title = next
+    }
+
+    function documentTitle() {
+      retitle()
+      // 观察 <head> 而不是 <title> 本身：<title> 元素整个被替换掉时，挂在
+      // 旧元素上的观察者会跟着失效。
+      const observer = new MutationObserver(retitle)
+      observer.observe(document.head, { childList: true, subtree: true, characterData: true })
+      return () => observer.disconnect()
+    }
+
+    /** 需要插槽注册表。 */
+    const inject = ['slots']
+
+    /**
+     * 占满官方腾出来的三个品牌槽。
+     *
+     * 嵌套的 slots.inject 是官方 brand-official 的写法：每个槽都要等它的
+     * 声明方（sidebar / conversation）先到场，注册才成立。
+     */
+    function apply(ctx) {
+      ctx.effect(() => documentTitle(), 'mengxu-brand.documentTitle()')
+
+      ctx.slots.inject('sidebar.brand.mark', () =>
+        ctx.slots.inject('sidebar.brand.name', () =>
+          ctx.slots.inject('conversation.hero.brand.mark', function* () {
+            yield ctx.slots.register({ name: 'sidebar.brand.mark' }, MengxuMark)
+            yield ctx.slots.register({ name: 'sidebar.brand.name' }, MengxuName)
+            yield ctx.slots.register({ name: 'conversation.hero.brand.mark' }, MengxuMark)
+          })))
+    }
+
+    exports.apply = apply
+    exports.inject = inject
+    exports.name = 'dsh-mengxu-brand'
+
+    return module.exports
+  },
+})

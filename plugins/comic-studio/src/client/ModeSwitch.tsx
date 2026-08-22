@@ -31,7 +31,7 @@ export function ModeSwitch({ floating = false }: { floating?: boolean }) {
         className="cs-seg-btn"
         data-on={!open}
         aria-pressed={!open}
-        title={open ? '回到 DeepSeek 对话' : '当前：对话模式'}
+        title={open ? '回到对话' : '当前：对话模式'}
         onClick={() => studioMode.close()}
       >
         <GlyphChat />

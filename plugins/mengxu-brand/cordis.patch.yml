@@ -1,0 +1,13 @@
+# dsh-mengxu-brand：把外壳的官方品牌换成「梦序」。
+#
+# 两条一起才完整：官方那半必须先下线，否则 sidebar.brand.* 这些 single 槽
+# 会被它先占住（同一个槽注册两次是错误，不是覆盖）。
+#
+# 顺序是安全的：bundle 补丁按 profile package.json 的 dsh.profile.bundles 顺序
+# 叠加，本插件排在 @deepseek-ai/dsh-web-app 之后，所以关得掉它插进来的那一行。
+- id: ui-brand-official
+  disabled: true
+
+- insert:
+    - id: mengxu-brand
+      name: dsh-mengxu-brand

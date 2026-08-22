@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none">
+  <defs>
+    <linearGradient id="mengxu-gradient" x1="34" y1="36" x2="145" y2="146" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#93B8F4"/>
+      <stop offset="0.48" stop-color="#5E79D4"/>
+      <stop offset="1" stop-color="#6D66C9"/>
+    </linearGradient>
+  </defs>
+  <path d="M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79" stroke="url(#mengxu-gradient)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,5 @@
+<!-- 梦序 favicon：主标的纯色版（规范 3.2：小于 64px 统一用 #5E79D4）。 -->
+<!-- viewBox 在 180 画板的图形外留出一倍线宽（22）的安全区，再裁成正方形。 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="10 11 160 160" fill="none">
+  <path d="M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79" stroke="#5E79D4" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

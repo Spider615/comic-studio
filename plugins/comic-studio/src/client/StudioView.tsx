@@ -28,7 +28,7 @@ import { ScriptEditor } from './ScriptEditor.js'
 import { SeriesView, type EpisodeSummary } from './SeriesView.js'
 import { PreviewPane } from './PreviewPane.js'
 import { ModeSwitch } from './ModeSwitch.js'
-import { GlyphClapper } from './icons.js'
+import { GlyphClapper, GlyphMengxu } from './icons.js'
 import { AutopilotDialog, type AutopilotPlan } from './AutopilotDialog.js'
 import { autopilotEndMessage, autopilotLabel, type AutopilotState } from './autopilotState.js'
 import { MediaViewer, type ViewerItem, type ViewerRequest } from './MediaViewer.js'
@@ -840,8 +840,8 @@ function StudioTopBar({ crumbs, asideOpen, onToggleAside, onOpenProject }: {
   return (
     <header className="cs-topbar">
       <span className="cs-brand">
-        <span className="cs-brand-mark"><GlyphClapper size={15} /></span>
-        短剧工场
+        <span className="cs-brand-mark"><GlyphMengxu size={24} /></span>
+        梦序
       </span>
       <span className="cs-sep" />
       <nav className="cs-crumbs">

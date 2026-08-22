@@ -1,0 +1,13 @@
+<!-- 梦序 应用图标（PWA manifest）：珍珠雾蓝底 + 渐变主标，即规范里的「应用版」。 -->
+<!-- 图标尺寸永远 ≥64px，所以这里可以用渐变；favicon 那份必须是纯色。 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="10 11 160 160" fill="none">
+  <defs>
+    <linearGradient id="mengxu-gradient" x1="34" y1="36" x2="145" y2="146" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#93B8F4"/>
+      <stop offset="0.48" stop-color="#5E79D4"/>
+      <stop offset="1" stop-color="#6D66C9"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="11" width="160" height="160" fill="#EDF3FF"/>
+  <path d="M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79" stroke="url(#mengxu-gradient)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,10 +1,11 @@
 /**
- * 工场自己的两个图形：对话气泡与场记板。
+ * 工场自己的图形：对话气泡、场记板，以及梦序的品牌标。
  *
  * shell 的 `@deepseek-ai/dsh-client-ui-primitives` 已经提供了一整套 ic_ds_*
  * 图标（播放/暂停/停止/删除/复制/加号/刷新…），能用官方的一律用官方的——
- * 这里只补它没有的两个：模式切换需要一对语义对立的图形（"对话" vs "短剧"），
- * 官方图标集里没有场记板。两个都用 currentColor 填充，跟随主题。
+ * 这里只补它没有的：模式切换需要一对语义对立的图形（"对话" vs "短剧"），
+ * 官方图标集里没有场记板。这两个都用 currentColor 填充，跟随主题；
+ * GlyphMengxu 是品牌标，按品牌规范固定颜色，不跟随主题（见函数上的说明）。
  */
 import * as React from 'react'
 
@@ -54,6 +55,32 @@ export function GlyphEye({ size = 16, className }: GlyphProps) {
       <path d="M1.6 8s2.5-4.2 6.4-4.2S14.4 8 14.4 8s-2.5 4.2-6.4 4.2S1.6 8 1.6 8Z"
         stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
       <circle cx="8" cy="8" r="1.9" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  )
+}
+
+/**
+ * 梦序品牌标（工场顶栏的品牌位）。
+ *
+ * 母版是 plugins/mengxu-brand/assets/mengxu-logo.svg，规范见
+ * docs/superpowers/specs/2026-08-22-mengxu-logo-design.md：180 画板、线宽 22、
+ * 圆头圆角，图形四周留一倍线宽的安全区后裁成正方形 viewBox。
+ *
+ * 颜色写死柔钴蓝而不是 currentColor：规范里小于 64px 一律用纯色 #5E79D4，
+ * 且明确禁止以纯黑作为品牌主色——跟随文字色会让它在浅色主题下变成黑标。
+ * 外壳侧边栏那个标（dsh-mengxu-brand 插件）用的是同一条路径和同一个颜色，
+ * 两处要一起改。
+ */
+export function GlyphMengxu({ size = 24, className }: GlyphProps) {
+  return (
+    <svg width={size} height={size} viewBox="10 11 160 160" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M43 48h63c17 0 30 13 30 30v12H83c-14 0-25 11-25 25v19h79"
+        stroke="#5E79D4"
+        strokeWidth="22"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }
