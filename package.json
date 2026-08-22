@@ -10,7 +10,9 @@
     "web": "set -a && . ./.env && set +a && dsh web",
     "headless": "set -a && . ./.env && set +a && dsh --profile headless",
     "dump-config": "dsh --profile web --dump-config",
-    "sessions": "node scripts/sessions.mjs"
+    "sessions": "node scripts/sessions.mjs",
+    "gate": "set -a && . ./.env && set +a && node gateway/server.mjs",
+    "gate:test": "node gateway/test/run.mjs"
   },
   "dependencies": {
     "@deepseek-ai/dsh": "0.1.1-rc.2",

@@ -1,0 +1,12 @@
+# dsh-mengxu-account：侧边栏底部的「退出登录」。
+#
+# 只有一行 insert，没有要关掉的官方对手——`sidebar.footer.action` 是 list 型
+# 插槽（「Optional actions beside Settings at the sidebar foot」），可以多家
+# 共存，不像 sidebar.brand.* 那种 single 槽需要先把官方那半下线。
+#
+# 插件自己会判断要不要真的注册：没有 MENGXU_LOGOUT_PATH（也就是不在网关后面
+# 跑）时，服务端和客户端两半都直接返回，界面上不会多出任何东西。所以这一行
+# 无条件插着是安全的，`npm run web` 那种单人跑法也不受影响。
+- insert:
+    - id: mengxu-account
+      name: dsh-mengxu-account

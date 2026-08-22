@@ -103,9 +103,40 @@ cp deploy/profile.cordis.patch.yml "$HOME/.dsh/profiles/web/cordis.patch.yml"
 
 `chat-lockdown` 是**白名单**，默认拒绝。往 `studio-tools.ts` 加了工具，必须同步加进 `deploy/profile.cordis.patch.yml` 的 `chat-lockdown.allow`，否则新工具会被挡在门外（这是刻意的失败方向）。
 
-### 仍然要你自己做的一件事
+### 谁能访问：走网关
 
-上面这些限制的是**这个 agent 能干什么**，不是**谁能访问**。dsh 没有认证层，所以给别人用时：绑 `127.0.0.1`，前面套一层带认证的反代（Cloudflare Access / Tailscale / nginx basic auth）。直接 `--host 0.0.0.0` 等于把一个无认证的控制面挂到局域网上。
+上面这些限制的是**这个 agent 能干什么**，不是**谁能访问**。后者由 `gateway/` 负责——
+邮箱登录（密码 / 验证码两条路）+ **一人一份独立的梦序**，见
+[gateway/README.md](gateway/README.md)。界面上的账号入口在侧边栏底部，由
+[`plugins/mengxu-account/`](plugins/mengxu-account/README.md) 提供。
+
+```sh
+npm run gate                                    # 网关绑 127.0.0.1，前面再套 nginx 管 TLS
+node gateway/server.mjs --mail-test you@x.com   # 上线前先自检发信配置
+npm run gate:test                               # 三份回归：单元 / SMTP 协议 / 端到端
+```
+
+它按登录身份给每个人起一个自己的 `dsh web` 进程、自己的 `$DSH_HOME`，所以会话、
+剧集、素材、SQLite 库互相看不见。**dsh 一行源码都没改**——`$DSH_HOME` 本来就是单根，
+换根即换世界。
+
+准入是**名单制，默认谁都进不来**：`~/.mengxu/users/allowlist.txt` 里一行一个邮箱。
+验证码只发给名单上的地址，所以网关不会被人拿去当发信机。
+
+⚠️ **模型密钥必须在 `.env` 里，光放在 `~/.dsh/.credentials.yaml` 不够。**
+走网关之后每个人是一个全新的空 `DSH_HOME`，里面没有凭据文件，新用户进去会被
+dsh 弹「Add an API key to get started」。放进 `.env` 则是全员共用运营方那一把，
+而且用户看不到明文也改不掉（继承的进程环境在 credentials-local 里优先级最高且
+只读）。详见 [gateway/README.md](gateway/README.md#模型密钥必须在网关的环境里)。
+
+`npm run web` 起的裸 `dsh web` 是**另一条没有门禁的路**——另一个进程、另一个端口、
+你自己那份 `~/.dsh`，网关管不着它。对外提供服务的时候机器上不该同时躺着一个：
+
+```sh
+ps aux | grep '[d]sh web'      # 有漏网的就 kill 掉
+```
+
+直接 `npm run web --host 0.0.0.0` 更是等于把一个无认证的控制面挂到局域网上。
 
 ## 其他入口模式
 
@@ -119,6 +150,7 @@ npx dsh web --help                           # web app 的帮助（跟上面不�
 
 ## 目录说明
 
+- `gateway/` = 认证与多租户外层（不是插件，是独立进程），见 [gateway/README.md](gateway/README.md)
 - 本目录 = 版本锁 + 启动脚本，`$DSH_HOME`（`~/.dsh`）才是运行时状态所在：
   - `~/.dsh/profiles/web/` — web profile，首次启动自动从模板生成（bundles: `dsh-base` + `dsh-web-app`）
   - `~/.dsh/storages/` — 会话与工作区状态
@@ -144,6 +176,7 @@ npx dsh web --help                           # web app 的帮助（跟上面不�
 | `plugins/object-storage/` | S3 兼容对象存储（TS），供 ark 镜像素材 |
 | `plugins/comic-ffmpeg/` | **ffmpeg 路线**（TS）：本地渲染。见 [README](plugins/comic-ffmpeg/README.md) |
 | `plugins/mengxu-brand/` | **品牌**（JS）：把外壳的 DeepSeek 鲸鱼和字标换成梦序的标与名，连带标签页标题、favicon、PWA 清单。走官方留的品牌插槽和 `webServer` 钩子，没改 node_modules。见 [README](plugins/mengxu-brand/README.md) |
+| `plugins/mengxu-account/` | **账号入口**（JS）：侧边栏底部显示当前登录邮箱，点开是设置/修改密码与退出登录。占官方的 `sidebar.footer.action` 槽；不在网关后面跑时自动不出现。见 [README](plugins/mengxu-account/README.md) |
 | `plugins/hello/` | 最小样例（JS），注册一个 `greet` 工具，用来验证链路 |
 
 除 `comic-ffmpeg` 和 `hello` 外都在 profile 的 bundles 里；这两个**不再挂载** —— 工场自己 spawn ffmpeg（`ffmpeg-render.ts`），而它们注册的工具会进全局层、被对话 agent 看见，挂着只是白白扩大攻击面。要用回来 `dsh plugin add` 一句就行。
