@@ -103,9 +103,21 @@ cp deploy/profile.cordis.patch.yml "$HOME/.dsh/profiles/web/cordis.patch.yml"
 
 `chat-lockdown` 是**白名单**，默认拒绝。往 `studio-tools.ts` 加了工具，必须同步加进 `deploy/profile.cordis.patch.yml` 的 `chat-lockdown.allow`，否则新工具会被挡在门外（这是刻意的失败方向）。
 
-### 仍然要你自己做的一件事
+### 谁能访问：走网关
 
-上面这些限制的是**这个 agent 能干什么**，不是**谁能访问**。dsh 没有认证层，所以给别人用时：绑 `127.0.0.1`，前面套一层带认证的反代（Cloudflare Access / Tailscale / nginx basic auth）。直接 `--host 0.0.0.0` 等于把一个无认证的控制面挂到局域网上。
+上面这些限制的是**这个 agent 能干什么**，不是**谁能访问**。后者由 `gateway/` 负责——
+微信开放平台扫码登录 + **一人一份独立的梦序**，见 [gateway/README.md](gateway/README.md)。
+
+```sh
+npm run gate     # 网关绑 127.0.0.1，前面再套 nginx 管 TLS
+```
+
+它按登录身份给每个人起一个自己的 `dsh web` 进程、自己的 `$DSH_HOME`，所以会话、
+剧集、素材、SQLite 库互相看不见。**dsh 一行源码都没改**——`$DSH_HOME` 本来就是单根，
+换根即换世界。
+
+直接 `npm run web --host 0.0.0.0` 仍然等于把一个无认证的控制面挂到局域网上，
+别这么干。
 
 ## 其他入口模式
 
@@ -119,6 +131,7 @@ npx dsh web --help                           # web app 的帮助（跟上面不�
 
 ## 目录说明
 
+- `gateway/` = 认证与多租户外层（不是插件，是独立进程），见 [gateway/README.md](gateway/README.md)
 - 本目录 = 版本锁 + 启动脚本，`$DSH_HOME`（`~/.dsh`）才是运行时状态所在：
   - `~/.dsh/profiles/web/` — web profile，首次启动自动从模板生成（bundles: `dsh-base` + `dsh-web-app`）
   - `~/.dsh/storages/` — 会话与工作区状态
