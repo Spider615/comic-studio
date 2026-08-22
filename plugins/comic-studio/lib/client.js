@@ -860,6 +860,45 @@ var exports = module.exports;
 
     // src/client/SeriesView.tsx
     var import_dsh_client_ui_primitives4 = require("@deepseek-ai/dsh-client-ui-primitives");
+
+    // src/client/autopilotState.ts
+    var STAGE_LABEL = {
+      images: "\u51FA\u56FE",
+      videos: "\u51FA\u7247",
+      bgm: "\u914D\u4E50",
+      draft: "\u526A\u6620\u8349\u7A3F",
+      mp4: "\u5408\u6210\u6210\u7247",
+      repair: "\u6536\u5C3E"
+    };
+    function stageLabel(stage) {
+      if (stage === null) return null;
+      return STAGE_LABEL[stage] ?? stage;
+    }
+    function autopilotLabel(a) {
+      if (a.phase === "script") return `\u5199\u7B2C ${a.currentIdx ?? "?"} \u96C6 \xB7 ${a.scriptDone}/${a.scriptTotal}`;
+      if (a.phase === "media") {
+        const st = stageLabel(a.stage);
+        return `\u7B2C ${a.currentIdx ?? "?"} \u96C6${st !== null ? " \xB7 " + st : ""} \xB7 ${a.mediaDone}/${a.mediaTotal}`;
+      }
+      return "\u51C6\u5907\u4E2D";
+    }
+    function autopilotPausedWhere(a) {
+      if (a.currentIdx === null) return "\u5DF2\u6682\u505C";
+      return `\u5DF2\u6682\u505C\u5728\u7B2C ${a.currentIdx} \u96C6\uFF08${a.phase === "media" ? "\u51FA\u7247" : "\u5199\u5267\u672C"}\uFF09`;
+    }
+    function autopilotEndMessage(a) {
+      const did = [
+        a.scriptDone > 0 ? `\u5199\u597D ${a.scriptDone} \u96C6\u5267\u672C` : null,
+        a.mediaDone > 0 ? `\u51FA\u7247 ${a.mediaDone} \u96C6` : null
+      ].filter((x) => x !== null).join("\uFF0C");
+      const tail = a.failed > 0 ? `\uFF1B${a.failed} \u96C6\u51FA\u7247\u5931\u8D25\uFF0C\u8FDB\u90A3\u4E00\u96C6\u70B9\u300C\u751F\u6210\u672C\u96C6\u300D\u53EF\u5355\u72EC\u91CD\u8BD5` : "";
+      if (a.status === "completed") return (did === "" ? "\u6CA1\u6709\u8981\u505A\u7684\u4E8B" : `\u4E00\u6761\u9F99\u5B8C\u6210\uFF1A${did}`) + tail;
+      if (a.status === "paused") return `\u5DF2\u6682\u505C${did === "" ? "" : "\uFF1A" + did}\uFF0C\u70B9\u300C\u7EE7\u7EED\u300D\u63A5\u7740\u8DD1` + tail;
+      if (a.status === "cancelled") return (did === "" ? "\u5DF2\u505C\u6B62\uFF0C\u8FD9\u4E00\u8D9F\u8FD8\u6CA1\u505A\u5B8C\u4EFB\u4F55\u4E00\u6B65" : `\u5DF2\u505C\u6B62\uFF1A${did}\uFF0C\u5DF2\u4FDD\u7559`) + tail;
+      return a.error ?? "\u4E00\u6761\u9F99\u5931\u8D25";
+    }
+
+    // src/client/SeriesView.tsx
     var import_jsx_runtime5 = require("react/jsx-runtime");
     function SeriesView({
       draft,
@@ -870,11 +909,11 @@ var exports = module.exports;
       requestRemoveEpisode,
       requestRemoveCastMember,
       requestRemoveSeries,
-      batch,
+      auto,
       onViewPortrait
     }) {
-      const batchRunning = batch !== null && batch.status === "running";
-      const byIdx = new Map((batch?.results ?? []).map((r) => [r.idx, r]));
+      const autoRunning = auto !== null && auto.status === "running";
+      const byIdx = new Map((auto?.episodes ?? []).map((r) => [r.idx, r]));
       return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Card, { title: "\u5267\u8BBE\u5B9A", note: "\u8FD9\u4E00\u90E8\u5267\u5171\u7528\u8FD9\u4E00\u4EFD\u8BBE\u5B9A\uFF0C\u6BCF\u4E00\u96C6\u90FD\u6309\u5B83\u6765\u5199", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-grid2", children: [
           /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Field, { label: "\u5267\u540D", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
@@ -975,18 +1014,17 @@ var exports = module.exports;
             note: episodes.length > 0 ? `\u5171 ${episodes.length} \u96C6` : void 0,
             actions: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "outline", disabled, icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconPlusOutline16, { size: 14 }), onClick: onAddEpisode, children: "\u65B0\u589E\u4E00\u96C6" }),
             children: [
-              batch !== null && (batchRunning || batch.status === "failed") && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-batchbar", "data-tone": batch.status === "failed" ? "err" : "run", children: batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+              auto !== null && (autoRunning || auto.status === "paused" || auto.status === "failed") && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-batchbar", "data-tone": auto.status === "failed" ? "err" : auto.status === "paused" ? "warn" : "run", children: autoRunning ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
                 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 14, className: "cs-spin" }),
-                "\u6B63\u5728\u5199\u7B2C ",
-                batch.currentIdx,
-                " \u96C6\u2026\uFF08",
-                batch.done,
-                "/",
-                batch.total,
-                "\uFF09\u6BCF\u96C6\u7EA6 1~2 \u5206\u949F\uFF0C\u53EF\u5728\u5E95\u680F\u505C\u6B62"
+                auto.phase === "media" ? `\u6B63\u5728\u7ED9\u7B2C ${auto.currentIdx} \u96C6${stageLabel(auto.stage) ?? "\u51FA\u7247"}\u2026\uFF08${auto.mediaDone}/${auto.mediaTotal} \u96C6\uFF09\u51FA\u7247\u4E00\u96C6\u5341\u51E0\u5206\u949F\u8D77` : `\u6B63\u5728\u5199\u7B2C ${auto.currentIdx} \u96C6\u2026\uFF08${auto.scriptDone}/${auto.scriptTotal} \u96C6\uFF09\u6BCF\u96C6\u7EA6 1~2 \u5206\u949F`,
+                "\uFF0C\u53EF\u5728\u5E95\u680F\u6682\u505C\u6216\u505C\u6B62"
+              ] }) : auto.status === "paused" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconWarningOutline16, { size: 14 }),
+                autopilotPausedWhere(auto),
+                "\u3002\u5DF2\u5B8C\u6210\u7684\u90FD\u4FDD\u7559\uFF0C\u70B9\u5E95\u680F\u300C\u7EE7\u7EED\u300D\u63A5\u7740\u8DD1\u3002"
               ] }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
                 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconWarningOutline16, { size: 14 }),
-                batch.error ?? "\u6279\u91CF\u5199\u4F5C\u5931\u8D25"
+                auto.error ?? "\u4E00\u6761\u9F99\u5931\u8D25"
               ] }) }),
               episodes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-card-note", children: "\u8FD8\u6CA1\u6709\u5267\u96C6\u3002" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "cs-eplist", children: episodes.map((e) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "cs-eprow", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", className: "cs-eprow-main", onClick: () => onOpenEpisode(e.id), children: [
@@ -999,15 +1037,15 @@ var exports = module.exports;
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eprow-title", children: e.title || `\u7B2C${e.idx}\u96C6` }),
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eprow-log", children: e.logline || "\u8FD8\u6CA1\u5199\u8FD9\u4E00\u96C6" })
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eprow-meta", children: batchRunning && batch?.currentIdx === e.idx ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 12, className: "cs-spin" }),
-                    "\u5199\u4F5C\u4E2D"
-                  ] }) : byIdx.get(e.idx)?.ok === false ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": "err", title: byIdx.get(e.idx)?.error ?? "", children: "\u5199\u4F5C\u5931\u8D25" }) : e.shotCount === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", children: "\u672A\u5F00\u5199" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-tag", "data-tone": e.imageReady >= e.shotCount ? "ok" : void 0, children: [
-                    e.imageReady,
-                    "/",
-                    e.shotCount,
-                    " \u955C\u51FA\u56FE"
-                  ] }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-eprow-meta", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                    EpisodeTag,
+                    {
+                      episode: e,
+                      state: byIdx.get(e.idx) ?? null,
+                      live: autoRunning && auto?.currentIdx === e.idx ? auto?.phase ?? null : null,
+                      stage: auto?.stage ?? null
+                    }
+                  ) }),
                   /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconChevronRightOutline14, { size: 14 })
                 ] }),
                 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.Tooltip, { label: "\u5220\u9664\u8FD9\u4E00\u96C6", side: "top", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
@@ -1046,6 +1084,35 @@ var exports = module.exports;
             }
           )
         ] }) })
+      ] });
+    }
+    function EpisodeTag({ episode, state, live, stage }) {
+      if (live === "script") {
+        return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 12, className: "cs-spin" }),
+          "\u5199\u4F5C\u4E2D"
+        ] });
+      }
+      if (live === "media") {
+        return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_dsh_client_ui_primitives4.IconLoadingOutline16, { size: 12, className: "cs-spin" }),
+          stageLabel(stage) ?? "\u51FA\u7247",
+          "\u4E2D"
+        ] });
+      }
+      if (state?.script === "failed") {
+        return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": "err", title: state.note ?? "", children: "\u5199\u4F5C\u5931\u8D25" });
+      }
+      if (state?.media === "failed") {
+        return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": "err", title: state.note ?? "", children: "\u51FA\u7247\u5931\u8D25" });
+      }
+      if (episode.hasFilm) return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", "data-tone": "ok", children: "\u5DF2\u51FA\u7247" });
+      if (episode.shotCount === 0) return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "cs-tag", children: "\u672A\u5F00\u5199" });
+      return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "cs-tag", "data-tone": episode.imageReady >= episode.shotCount ? "ok" : void 0, children: [
+        episode.imageReady,
+        "/",
+        episode.shotCount,
+        " \u955C\u51FA\u56FE"
       ] });
     }
 
@@ -1453,57 +1520,83 @@ var exports = module.exports;
       );
     }
 
-    // src/client/BatchWriteDialog.tsx
+    // src/client/AutopilotDialog.tsx
     var React7 = __toESM(require("react"), 1);
     var import_dsh_client_ui_primitives6 = require("@deepseek-ai/dsh-client-ui-primitives");
     var import_jsx_runtime8 = require("react/jsx-runtime");
-    function BatchWriteDialog({ open: open2, episodes, onClose, onStart }) {
+    var MIN_PER_SCRIPT = 1.5;
+    var MIN_PER_MEDIA = 15;
+    function humanMinutes(m) {
+      if (m < 60) return `\u7EA6 ${Math.round(m)} \u5206\u949F`;
+      const h = Math.floor(m / 60);
+      const rest = Math.round(m - h * 60);
+      return rest === 0 ? `\u7EA6 ${h} \u5C0F\u65F6` : `\u7EA6 ${h} \u5C0F\u65F6 ${rest} \u5206\u949F`;
+    }
+    function AutopilotDialog({ open: open2, episodes, canMakeFilm, filmBlockedReason, onClose, onStart }) {
       const have = episodes.length;
       const [targetCount, setTargetCount] = React7.useState(have);
-      const [overwrite, setOverwrite] = React7.useState(false);
+      const [scope, setScope] = React7.useState("full");
+      const [overwriteScript, setOverwriteScript] = React7.useState(false);
       React7.useEffect(() => {
-        if (open2) {
-          setTargetCount(Math.max(1, have));
-          setOverwrite(false);
-        }
-      }, [open2, have]);
+        if (!open2) return;
+        setTargetCount(Math.max(1, have));
+        setOverwriteScript(false);
+        setScope(canMakeFilm ? "full" : "script");
+      }, [open2, have, canMakeFilm]);
       const target = Math.max(1, Math.floor(targetCount) || 1);
+      const created = Math.max(0, target - have);
       const willWrite = [];
+      const willFilm = [];
       for (const e of episodes) {
         if (e.idx > target) continue;
-        if (overwrite || e.shotCount === 0) willWrite.push(e.idx);
+        const write = overwriteScript || e.shotCount === 0;
+        if (write) willWrite.push(e.idx);
+        if (scope === "full" && (write || !e.hasFilm)) willFilm.push(e.idx);
       }
-      for (let i = have + 1; i <= target; i++) willWrite.push(i);
+      for (let i = have + 1; i <= target; i++) {
+        willWrite.push(i);
+        if (scope === "full") willFilm.push(i);
+      }
       willWrite.sort((a, b) => a - b);
-      const created = Math.max(0, target - have);
-      const summary = willWrite.length === 0 ? "\u8FD9\u4E9B\u96C6\u90FD\u5DF2\u7ECF\u6709\u5267\u672C\u4E86\u3002\u60F3\u91CD\u5199\u7684\u8BDD\uFF0C\u52FE\u4E0A\u4E0B\u9762\u90A3\u4E00\u9879\u3002" : `\u5C06\u987A\u5E8F\u5199 ${willWrite.length} \u96C6\uFF1A\u7B2C ${willWrite.join("\u3001")} \u96C6` + (created > 0 ? `\uFF08\u5176\u4E2D ${created} \u96C6\u662F\u65B0\u5EFA\u7684\uFF09` : "");
+      willFilm.sort((a, b) => a - b);
+      const nothing = willWrite.length === 0 && willFilm.length === 0;
+      const eta = humanMinutes(willWrite.length * MIN_PER_SCRIPT + willFilm.length * MIN_PER_MEDIA);
       return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
         import_dsh_client_ui_primitives6.Modal,
         {
           open: open2,
           onClose,
-          title: "\u4E00\u952E\u5199\u5168\u90E8\u5267\u96C6",
+          title: "\u4E00\u952E\u6210\u7247",
           closeLabel: "\u5173\u95ED",
-          description: "\u6309\u96C6\u53F7\u987A\u5E8F\u5199\uFF0C\u6BCF\u4E00\u96C6\u90FD\u63A5\u7740\u524D\u4E00\u96C6\u7684\u5267\u60C5\u2014\u2014\u6240\u4EE5\u8981\u82B1\u4E9B\u65F6\u95F4\uFF0C\u4E00\u96C6\u7EA6 1~2 \u5206\u949F\u3002",
+          description: "\u6309\u96C6\u53F7\u987A\u5E8F\u8DD1\uFF1A\u6BCF\u4E00\u96C6\u90FD\u63A5\u7740\u524D\u4E00\u96C6\u7684\u5267\u60C5\u5199\uFF0C\u4EBA\u7269\u7528\u540C\u4E00\u6279\u5B9A\u5986\u56FE\u3002\u4E2D\u9014\u968F\u65F6\u53EF\u4EE5\u6682\u505C\u6216\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u7684\u90FD\u4FDD\u7559\u3002",
           footer: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
             /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_dsh_client_ui_primitives6.Button, { variant: "ghost", onClick: onClose, children: "\u53D6\u6D88" }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
-              import_dsh_client_ui_primitives6.Button,
-              {
-                variant: "primary",
-                disabled: willWrite.length === 0,
-                onClick: () => onStart({ targetCount: target, overwrite }),
-                children: [
-                  "\u5F00\u59CB\u5199 ",
-                  willWrite.length,
-                  " \u96C6"
-                ]
-              }
-            )
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_dsh_client_ui_primitives6.Button, { variant: "primary", disabled: nothing, onClick: () => onStart({ targetCount: target, scope, overwriteScript }), children: scope === "full" ? `\u5F00\u59CB\u8DD1 ${willFilm.length} \u96C6` : `\u5F00\u59CB\u5199 ${willWrite.length} \u96C6` })
           ] }),
           children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "cs-batch", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "cs-scope", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "cs-scope-card", "data-on": scope === "script", onClick: () => setScope("script"), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-scope-title", children: "\u53EA\u5199\u5267\u672C" }),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-scope-note", children: "\u628A\u6BCF\u4E00\u96C6\u7684\u5206\u955C\u5199\u51FA\u6765\u5C31\u505C\u3002\u5FEB\uFF0C\u51E0\u4E4E\u4E0D\u82B1\u51FA\u56FE\u51FA\u7247\u7684\u989D\u5EA6\u3002" })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: "cs-scope-card",
+                  "data-on": scope === "full",
+                  disabled: !canMakeFilm,
+                  title: canMakeFilm ? void 0 : filmBlockedReason ?? void 0,
+                  onClick: () => setScope("full"),
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-scope-title", children: "\u4E00\u6761\u9F99 \xB7 \u76F4\u63A5\u51FA\u6210\u7247" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-scope-note", children: canMakeFilm ? "\u5267\u672C \u2192 \u5B9A\u5986\u56FE \u2192 \u5206\u955C\u56FE \u2192 \u89C6\u9891\u6BB5 \u2192 BGM \u2192 \u6210\u7247\uFF0C\u4E00\u96C6\u4E00\u96C6\u8DD1\u5B8C\u3002" : filmBlockedReason ?? "\u7F3A\u5C11\u51FA\u7247\u4F9D\u8D56" })
+                  ]
+                }
+              )
+            ] }),
             /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "cs-batch-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-batch-label", children: "\u5199\u5230\u7B2C" }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-batch-label", children: "\u8DD1\u5230\u7B2C" }),
               /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
                 "input",
                 {
@@ -1519,13 +1612,24 @@ var exports = module.exports;
               /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-card-note", children: created > 0 ? `\u4F1A\u65B0\u5EFA ${created} \u96C6` : `\u5F53\u524D\u5171 ${have} \u96C6` })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "cs-batch-check", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "checkbox", checked: overwrite, onChange: (e) => setOverwrite(e.target.checked) }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "checkbox", checked: overwriteScript, onChange: (e) => setOverwriteScript(e.target.checked) }),
               /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
                 "\u91CD\u5199\u5DF2\u6709\u5267\u672C\u7684\u96C6",
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "cs-card-note", children: " \xB7 \u4F1A\u8986\u76D6\u8FD9\u4E9B\u96C6\u7684\u5206\u955C\u4E0E\u5DF2\u586B\u63D0\u793A\u8BCD" })
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "cs-card-note", children: [
+                  " \xB7 \u4F1A\u8986\u76D6\u8FD9\u4E9B\u96C6\u7684\u5206\u955C\u4E0E\u5DF2\u586B\u63D0\u793A\u8BCD",
+                  scope === "full" ? "\uFF0C\u5E76\u91CD\u51FA\u8FD9\u4E9B\u96C6\u7684\u56FE\u4E0E\u7247" : ""
+                ] })
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "cs-batch-summary", "data-empty": willWrite.length === 0, children: summary })
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "cs-batch-summary", "data-empty": nothing, children: nothing ? "\u8FD9\u4E9B\u96C6\u8BE5\u505A\u7684\u90FD\u505A\u5B8C\u4E86\u3002\u60F3\u91CD\u6765\u7684\u8BDD\uFF0C\u52FE\u4E0A\u300C\u91CD\u5199\u5DF2\u6709\u5267\u672C\u7684\u96C6\u300D\u3002" : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { children: willWrite.length > 0 ? `\u5199\u5267\u672C ${willWrite.length} \u96C6\uFF1A\u7B2C ${willWrite.join("\u3001")} \u96C6` : "\u5267\u672C\u90FD\u9F50\u4E86\uFF0C\u4E0D\u91CD\u5199" }),
+              scope === "full" && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { children: willFilm.length > 0 ? `\u51FA\u7247 ${willFilm.length} \u96C6\uFF1A\u7B2C ${willFilm.join("\u3001")} \u96C6` : "\u6210\u7247\u90FD\u9F50\u4E86\uFF0C\u4E0D\u91CD\u51FA" }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "cs-card-note", children: [
+                "\u9884\u8BA1",
+                eta,
+                scope === "full" ? "\uFF08\u7C97\u4F30\uFF0C\u51FA\u7247\u8FD9\u4E00\u6B65\u53D6\u51B3\u4E8E\u955C\u5934\u6570\u548C\u6392\u961F\u60C5\u51B5\uFF09\xB7 \u51FA\u56FE\u4E0E\u51FA\u7247\u6309\u91CF\u8BA1\u8D39" : "\uFF08\u7C97\u4F30\uFF09"
+              ] })
+            ] }) })
           ] })
         }
       );
@@ -1694,8 +1798,8 @@ var exports = module.exports;
       const [log, setLog] = React10.useState("");
       const [asideOpen, setAsideOpen] = React10.useState(true);
       const [confirm, setConfirm] = React10.useState(null);
-      const [batchOpen, setBatchOpen] = React10.useState(false);
-      const [batch, setBatch] = React10.useState(null);
+      const [autoOpen, setAutoOpen] = React10.useState(false);
+      const [auto, setAuto] = React10.useState(null);
       const [viewer, setViewer] = React10.useState(null);
       const openViewer = React10.useCallback((items, index = 0) => {
         if (items.length > 0) setViewer({ items, index });
@@ -1730,43 +1834,50 @@ var exports = module.exports;
       }, [api, notify]);
       React10.useEffect(() => {
         if (projectId === null) {
-          setBatch(null);
+          setAuto(null);
           return;
         }
         let alive = true;
-        void api.seriesScriptStatus({ projectId }).then((st) => {
-          if (alive) setBatch(st);
+        void api.autopilotStatus({ projectId }).then((st) => {
+          if (alive) setAuto(st);
         }).catch(() => {
-          if (alive) setBatch(null);
+          if (alive) setAuto(null);
         });
         return () => {
           alive = false;
         };
       }, [api, projectId]);
-      const batchRunning = batch !== null && batch.status === "running";
+      const autoRunning = auto !== null && auto.status === "running";
       React10.useEffect(() => {
-        if (!batchRunning || projectId === null) return;
-        let lastDone = batch?.done ?? 0;
+        if (!autoRunning || projectId === null) return;
+        let lastStep = -1;
         const t = setInterval(async () => {
           try {
-            const st = await api.seriesScriptStatus({ projectId });
+            const st = await api.autopilotStatus({ projectId });
             if (st === null) {
-              setBatch(null);
+              setAuto(null);
               return;
             }
             if (st.status !== "running") {
               clearInterval(t);
               await loadSeries(projectId);
               await refreshProjects();
-              setBatch(st);
-              const msg = st.status === "completed" ? `\u5168\u90E8\u5199\u5B8C\u4E86\uFF0C\u5171 ${st.done} \u96C6` : st.status === "cancelled" ? `\u5DF2\u505C\u6B62\uFF0C\u5DF2\u5199\u597D ${st.done} \u96C6` : st.error ?? "\u6279\u91CF\u5199\u4F5C\u5931\u8D25";
+              setAuto(st);
+              const msg = autopilotEndMessage(st);
               setLog(msg);
               notify(msg, st.status === "failed");
               return;
             }
-            setBatch(st);
-            if (st.done !== lastDone) {
-              lastDone = st.done;
+            setAuto(st);
+            if (st.phase === "media" && st.currentRunId !== null) {
+              const filming = st.episodes.find((e) => e.idx === st.currentIdx);
+              if (filming !== void 0 && filming.id === episodeId) {
+                setRun((prev) => prev?.id === st.currentRunId ? prev : { id: st.currentRunId, status: "running" });
+              }
+            }
+            const step = st.scriptDone + st.mediaDone;
+            if (step !== lastStep) {
+              lastStep = step;
               void loadSeries(projectId);
               void refreshProjects();
             }
@@ -1774,7 +1885,7 @@ var exports = module.exports;
           }
         }, 2500);
         return () => clearInterval(t);
-      }, [batchRunning, projectId, api, loadSeries, refreshProjects, notify]);
+      }, [autoRunning, projectId, episodeId, api, loadSeries, refreshProjects, notify]);
       const loadSeq = React10.useRef(0);
       const loadEpisode = React10.useCallback(async (epId, keepRun = false) => {
         const seq = ++loadSeq.current;
@@ -1824,7 +1935,8 @@ var exports = module.exports;
       }, [run?.id, run?.status, episodeId, api, loadEpisode, notify]);
       const running = run?.status === "running";
       const paused = run?.status === "paused";
-      const locked = running || genBusy || batchRunning;
+      const autoPaused = auto !== null && auto.status === "paused";
+      const locked = running || genBusy || autoRunning;
       const seriesReady = series !== null && series.project?.id === projectId;
       const storyReady = story !== null && story.episode?.id === episodeId;
       const cast = seriesReady ? series.characters : storyReady ? story.characters : [];
@@ -1932,27 +2044,45 @@ var exports = module.exports;
           setSaveBusy(false);
         }
       }, [api, projectId, seriesDraft, seriesReady, saveBusy, loadSeries, refreshProjects, notify]);
-      const startBatchWrite = async (plan) => {
+      const startAutopilot = async (plan) => {
         if (projectId === null) return;
-        setBatchOpen(false);
-        setLog("\u6279\u91CF\u5199\u4F5C\u5DF2\u542F\u52A8\uFF0C\u6309\u96C6\u53F7\u987A\u5E8F\u5199\u2026");
+        setAutoOpen(false);
+        setLog(plan.scope === "full" ? "\u4E00\u6761\u9F99\u5DF2\u542F\u52A8\uFF1A\u6309\u96C6\u53F7\u987A\u5E8F\u5199\u5267\u672C\uFF0C\u518D\u9010\u96C6\u51FA\u7247\u2026" : "\u6279\u91CF\u5199\u4F5C\u5DF2\u542F\u52A8\uFF0C\u6309\u96C6\u53F7\u987A\u5E8F\u5199\u2026");
         try {
-          setBatch(await api.seriesScriptStart({ projectId, ...plan }));
+          const st = await api.autopilotStart({ projectId, ...plan });
+          setAuto(st);
           await refreshProjects();
           await loadSeries(projectId);
+          if (st.status !== "running") {
+            const msg = autopilotEndMessage(st);
+            setLog(msg);
+            notify(msg, st.status === "failed");
+          }
         } catch (e) {
           setLog("\u542F\u52A8\u5931\u8D25\uFF1A" + String(e));
           notify(String(e).replace(/^Error:\s*/, ""), true);
         }
       };
-      const stopBatchWrite = async () => {
+      const controlAutopilot = async (action) => {
         if (projectId === null) return;
         try {
-          const r = await api.seriesScriptCancel({ projectId });
-          setLog(r.note);
-          setBatch(await api.seriesScriptStatus({ projectId }));
+          if (action === "resume") {
+            setAuto(await api.autopilotResume({ projectId }));
+            setLog("\u5DF2\u7EE7\u7EED\uFF1A\u505A\u5B8C\u7684\u4F1A\u81EA\u52A8\u8DF3\u8FC7");
+            return;
+          }
+          const r = action === "pause" ? await api.autopilotPause({ projectId }) : await api.autopilotCancel({ projectId });
+          const st = await api.autopilotStatus({ projectId });
+          setAuto(st);
+          if (st !== null && st.status !== "running") {
+            setLog(autopilotEndMessage(st));
+            await loadSeries(projectId);
+            await refreshProjects();
+          } else {
+            setLog(r.note);
+          }
         } catch (e) {
-          notify("\u505C\u6B62\u5931\u8D25\uFF1A" + String(e), true);
+          notify(String(e).replace(/^Error:\s*/, ""), true);
         }
       };
       const doGenerateEpisode = React10.useCallback(async () => {
@@ -2287,7 +2417,7 @@ var exports = module.exports;
                       requestRemoveEpisode,
                       requestRemoveCastMember,
                       requestRemoveSeries,
-                      batch,
+                      auto,
                       onViewPortrait: (name2, src) => openViewer([{ kind: "image", src, title: name2, caption: "\u5B9A\u5986\u56FE \xB7 \u5168\u5267\u5171\u7528" }], 0)
                     }
                   ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "cs-skeleton", "aria-label": "\u52A0\u8F7D\u4E2D", children: [
@@ -2366,14 +2496,7 @@ var exports = module.exports;
                       seriesDraft.cast.length,
                       " \u4F4D\u89D2\u8272"
                     ] }),
-                    batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "cs-tag", "data-tone": "run", children: [
-                      "\u5199\u7B2C ",
-                      batch?.currentIdx ?? "?",
-                      " \u96C6 \xB7 ",
-                      batch?.done ?? 0,
-                      "/",
-                      batch?.total ?? 0
-                    ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(SaveState, { dirty: seriesDraft.dirty }),
+                    autoRunning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-tag", "data-tone": "run", children: autopilotLabel(auto) }) : autoPaused ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-tag", "data-tone": "warn", children: "\u5DF2\u6682\u505C" }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(SaveState, { dirty: seriesDraft.dirty }),
                     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "cs-dock-msg", title: log, children: log })
                   ] }),
                   /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
@@ -2388,27 +2511,67 @@ var exports = module.exports;
                       children: saveBusy ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u5267\u8BBE\u5B9A"
                     }
                   ),
-                  batchRunning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-                    import_dsh_client_ui_primitives8.Button,
-                    {
-                      variant: "outline",
-                      className: "cs-btn-danger",
-                      icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconStopFill16, { size: 16 }),
-                      onClick: () => {
-                        void stopBatchWrite();
-                      },
-                      title: "\u5F53\u524D\u8FD9\u4E00\u96C6\u5199\u5B8C\u5C31\u505C\uFF0C\u5DF2\u5199\u597D\u7684\u90FD\u4FDD\u7559",
-                      children: "\u505C\u6B62\u5199\u4F5C"
-                    }
-                  ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                  autoRunning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      import_dsh_client_ui_primitives8.Button,
+                      {
+                        variant: "outline",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconPauseOutline16, { size: 16 }),
+                        title: "\u5F53\u524D\u8FD9\u4E00\u6B65\u505A\u5B8C\u5C31\u505C\uFF0C\u5DF2\u5B8C\u6210\u7684\u90FD\u4FDD\u7559\uFF0C\u4E4B\u540E\u53EF\u4EE5\u7EE7\u7EED",
+                        onClick: () => {
+                          void controlAutopilot("pause");
+                        },
+                        children: "\u6682\u505C"
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      import_dsh_client_ui_primitives8.Button,
+                      {
+                        variant: "outline",
+                        className: "cs-btn-danger",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconStopFill16, { size: 16 }),
+                        title: "\u4E2D\u65AD\u6574\u6761\u6D41\u7A0B\uFF0C\u4E0D\u518D\u7EE7\u7EED\uFF1B\u5DF2\u5B8C\u6210\u7684\u90FD\u4FDD\u7559",
+                        onClick: () => {
+                          void controlAutopilot("cancel");
+                        },
+                        children: "\u505C\u6B62"
+                      }
+                    )
+                  ] }) : autoPaused ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      import_dsh_client_ui_primitives8.Button,
+                      {
+                        variant: "outline",
+                        className: "cs-btn-danger",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconStopFill16, { size: 16 }),
+                        title: "\u4E0D\u518D\u7EE7\u7EED\u8FD9\u4E00\u8D9F\uFF1B\u5DF2\u5B8C\u6210\u7684\u90FD\u4FDD\u7559",
+                        onClick: () => {
+                          void controlAutopilot("cancel");
+                        },
+                        children: "\u7ED3\u675F"
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                      import_dsh_client_ui_primitives8.Button,
+                      {
+                        variant: "primary",
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconPlayOutline16, { size: 16 }),
+                        title: "\u63A5\u7740\u4E0A\u6B21\u7684\u8FDB\u5EA6\u5F80\u4E0B\u8DD1\uFF0C\u5DF2\u5B8C\u6210\u7684\u81EA\u52A8\u8DF3\u8FC7",
+                        onClick: () => {
+                          void controlAutopilot("resume");
+                        },
+                        children: "\u7EE7\u7EED"
+                      }
+                    )
+                  ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                     import_dsh_client_ui_primitives8.Button,
                     {
                       variant: "primary",
                       icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_dsh_client_ui_primitives8.IconSparkle16, { size: 16 }),
                       disabled: locked || seriesDraft.cast.length === 0,
                       title: seriesDraft.cast.length === 0 ? "\u5148\u7ACB\u9879\uFF0C\u5B9A\u4E0B\u5267\u540D\u3001\u4E3B\u7EBF\u4E0E\u89D2\u8272\u73ED\u5E95" : void 0,
-                      onClick: () => setBatchOpen(true),
-                      children: "\u4E00\u952E\u5199\u5168\u90E8\u5267\u96C6"
+                      onClick: () => setAutoOpen(true),
+                      children: "\u4E00\u952E\u6210\u7247"
                     }
                   )
                 ] }) }) })
@@ -2433,13 +2596,15 @@ var exports = module.exports;
         ),
         toastNode,
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
-          BatchWriteDialog,
+          AutopilotDialog,
           {
-            open: batchOpen,
+            open: autoOpen,
             episodes: seriesEpisodes,
-            onClose: () => setBatchOpen(false),
+            canMakeFilm: env === null || env.arkKey && env.ffmpeg,
+            filmBlockedReason: env === null || env.arkKey && env.ffmpeg ? null : !env.arkKey ? "\u7F3A\u5C11 ARK_API_KEY\uFF0C\u51FA\u4E0D\u4E86\u56FE\u4E5F\u51FA\u4E0D\u4E86\u7247" : "\u627E\u4E0D\u5230 ffmpeg\uFF0C\u62FC\u4E0D\u51FA\u6210\u7247",
+            onClose: () => setAutoOpen(false),
             onStart: (plan) => {
-              void startBatchWrite(plan);
+              void startAutopilot(plan);
             }
           }
         ),
@@ -2510,10 +2675,12 @@ var exports = module.exports;
         projectGet: (request) => call("projectGet", request),
         projectSave: (request) => call("projectSave", request),
         projectBibleGenerate: (request) => call("projectBibleGenerate", request),
-        // 一键写全部剧集（后台顺序跑，前端轮询）
-        seriesScriptStart: (request) => call("seriesScriptStart", request),
-        seriesScriptStatus: (request) => call("seriesScriptStatus", request),
-        seriesScriptCancel: (request) => call("seriesScriptCancel", request),
+        // 一条龙：剧集 → 剧本 →（可选）出图出片成片。后台顺序跑，前端轮询。
+        autopilotStart: (request) => call("autopilotStart", request),
+        autopilotStatus: (request) => call("autopilotStatus", request),
+        autopilotPause: (request) => call("autopilotPause", request),
+        autopilotResume: (request) => call("autopilotResume", request),
+        autopilotCancel: (request) => call("autopilotCancel", request),
         // 剧集 = 第 N 集
         episodeCreate: (request) => call("episodeCreate", request),
         episodeDelete: (request) => call("episodeDelete", request),
@@ -2814,8 +2981,29 @@ var exports = module.exports;
     .cs-batchbar[data-tone="err"]{
       background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);
     }
+    .cs-batchbar[data-tone="warn"]{
+      background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);
+    }
 
-    /* \u4E00\u952E\u5199\u5168\u90E8\u5267\u96C6\u7684\u9009\u9879\u5F39\u7A97 */
+    /* \u4E00\u952E\u6210\u7247\u7684\u9009\u9879\u5F39\u7A97 */
+    /* \u505A\u5230\u54EA\u4E00\u6B65\uFF0C\u662F\u8FD9\u4E2A\u5F39\u7A97\u91CC\u6700\u8D35\u7684\u4E00\u4E2A\u9009\u62E9\u2014\u2014\u6240\u4EE5\u4E0D\u7528\u4E0B\u62C9\u4E5F\u4E0D\u7528\u5355\u9009\u5706\u70B9\uFF0C
+       \u644A\u6210\u4E24\u5F20\u5361\u7247\uFF0C\u5404\u81EA\u628A"\u4F1A\u53D1\u751F\u4EC0\u4E48"\u5199\u5728\u8138\u4E0A\u3002 */
+    .cs-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .cs-scope-card{
+      display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;
+      padding:11px 12px;border-radius:10px;cursor:pointer;
+      border:1px solid var(--dsw-alias-border-primary);background:var(--dsw-alias-bg-module-platform);
+      transition:border-color .14s,background .14s;
+    }
+    .cs-scope-card:hover:not(:disabled){border-color:var(--dsw-alias-border-secondary)}
+    .cs-scope-card[data-on="true"]{
+      border-color:var(--dsw-alias-button-primary-fill);
+      background:var(--dsw-alias-state-business-tertiary);
+    }
+    .cs-scope-card:disabled{opacity:.5;cursor:not-allowed}
+    .cs-scope-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
+    .cs-scope-note{font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
+    .cs-batch-summary > div + div{margin-top:3px}
     .cs-batch{display:flex;flex-direction:column;gap:14px}
     .cs-batch-row{display:flex;align-items:center;gap:8px}
     .cs-batch-label{font-size:13px;color:var(--dsw-alias-label-secondary)}

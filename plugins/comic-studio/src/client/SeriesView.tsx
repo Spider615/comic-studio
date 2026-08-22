@@ -19,7 +19,7 @@ import {
 import { Card, Field } from './ui.js'
 import { GlyphEye } from './icons.js'
 import type { SeriesDraft } from './seriesDraft.js'
-import type { SeriesWriteState } from './StudioView.js'
+import { autopilotPausedWhere, stageLabel, type AutopilotState } from './autopilotState.js'
 
 export interface EpisodeSummary {
   id: string
@@ -29,6 +29,8 @@ export interface EpisodeSummary {
   status: string
   shotCount: number
   imageReady: number
+  /** 已经出过成片。 */
+  hasFilm: boolean
 }
 
 export interface SeriesViewProps {
@@ -42,16 +44,16 @@ export interface SeriesViewProps {
   requestRemoveSeries(): void
   /** 点定妆图看大图。 */
   onViewPortrait(name: string, src: string): void
-  /** 批量写作进度；用来给分集列表逐行标出"写作中 / 已写好 / 失败"。 */
-  batch: SeriesWriteState | null
+  /** 一条龙进度；用来给分集列表逐行标出"写作中 / 出片中 / 已出片 / 失败"。 */
+  auto: AutopilotState | null
 }
 
 export function SeriesView({
   draft, episodes, disabled, onOpenEpisode, onAddEpisode,
-  requestRemoveEpisode, requestRemoveCastMember, requestRemoveSeries, batch, onViewPortrait,
+  requestRemoveEpisode, requestRemoveCastMember, requestRemoveSeries, auto, onViewPortrait,
 }: SeriesViewProps) {
-  const batchRunning = batch !== null && batch.status === 'running'
-  const byIdx = new Map((batch?.results ?? []).map((r) => [r.idx, r]))
+  const autoRunning = auto !== null && auto.status === 'running'
+  const byIdx = new Map((auto?.episodes ?? []).map((r) => [r.idx, r]))
   return (
     <>
       <Card title="剧设定" note="这一部剧共用这一份设定，每一集都按它来写">
@@ -127,17 +129,25 @@ export function SeriesView({
           </Button>
         }
       >
-        {batch !== null && (batchRunning || batch.status === 'failed') && (
-          <div className="cs-batchbar" data-tone={batch.status === 'failed' ? 'err' : 'run'}>
-            {batchRunning ? (
+        {auto !== null && (autoRunning || auto.status === 'paused' || auto.status === 'failed') && (
+          <div className="cs-batchbar" data-tone={auto.status === 'failed' ? 'err' : auto.status === 'paused' ? 'warn' : 'run'}>
+            {autoRunning ? (
               <>
                 <IconLoadingOutline16 size={14} className="cs-spin" />
-                正在写第 {batch.currentIdx} 集…（{batch.done}/{batch.total}）每集约 1~2 分钟，可在底栏停止
+                {auto.phase === 'media'
+                  ? `正在给第 ${auto.currentIdx} 集${stageLabel(auto.stage) ?? '出片'}…（${auto.mediaDone}/${auto.mediaTotal} 集）出片一集十几分钟起`
+                  : `正在写第 ${auto.currentIdx} 集…（${auto.scriptDone}/${auto.scriptTotal} 集）每集约 1~2 分钟`}
+                ，可在底栏暂停或停止
+              </>
+            ) : auto.status === 'paused' ? (
+              <>
+                <IconWarningOutline16 size={14} />
+                {autopilotPausedWhere(auto)}。已完成的都保留，点底栏「继续」接着跑。
               </>
             ) : (
               <>
                 <IconWarningOutline16 size={14} />
-                {batch.error ?? '批量写作失败'}
+                {auto.error ?? '一条龙失败'}
               </>
             )}
           </div>
@@ -155,17 +165,9 @@ export function SeriesView({
                     <span className="cs-eprow-log">{e.logline || '还没写这一集'}</span>
                   </span>
                   <span className="cs-eprow-meta">
-                    {batchRunning && batch?.currentIdx === e.idx
-                      ? <span className="cs-tag" data-tone="run">
-                        <IconLoadingOutline16 size={12} className="cs-spin" />写作中
-                      </span>
-                      : byIdx.get(e.idx)?.ok === false
-                      ? <span className="cs-tag" data-tone="err" title={byIdx.get(e.idx)?.error ?? ''}>写作失败</span>
-                      : e.shotCount === 0
-                      ? <span className="cs-tag">未开写</span>
-                      : <span className="cs-tag" data-tone={e.imageReady >= e.shotCount ? 'ok' : undefined}>
-                        {e.imageReady}/{e.shotCount} 镜出图
-                      </span>}
+                    <EpisodeTag episode={e} state={byIdx.get(e.idx) ?? null}
+                      live={autoRunning && auto?.currentIdx === e.idx ? (auto?.phase ?? null) : null}
+                      stage={auto?.stage ?? null} />
                   </span>
                   <IconChevronRightOutline14 size={14} />
                 </button>
@@ -198,5 +200,39 @@ export function SeriesView({
         </div>
       </Card>
     </>
+  )
+}
+
+/**
+ * 分集行右侧那枚状态标签。
+ *
+ * 优先级从"此刻正在发生"往回退：正在跑 → 这一趟挂了 → 已经出片 → 还没写 →
+ * 出图进度。一条龙跑起来之后，用户盯的就是这一列在一行行往前走。
+ */
+function EpisodeTag({ episode, state, live, stage }: {
+  episode: EpisodeSummary
+  state: { script: string; media: string; note: string | null } | null
+  /** 一条龙此刻正在这一集上做什么；不是这一集就是 null。 */
+  live: 'script' | 'media' | null
+  stage: string | null
+}) {
+  if (live === 'script') {
+    return <span className="cs-tag" data-tone="run"><IconLoadingOutline16 size={12} className="cs-spin" />写作中</span>
+  }
+  if (live === 'media') {
+    return <span className="cs-tag" data-tone="run"><IconLoadingOutline16 size={12} className="cs-spin" />{stageLabel(stage) ?? '出片'}中</span>
+  }
+  if (state?.script === 'failed') {
+    return <span className="cs-tag" data-tone="err" title={state.note ?? ''}>写作失败</span>
+  }
+  if (state?.media === 'failed') {
+    return <span className="cs-tag" data-tone="err" title={state.note ?? ''}>出片失败</span>
+  }
+  if (episode.hasFilm) return <span className="cs-tag" data-tone="ok">已出片</span>
+  if (episode.shotCount === 0) return <span className="cs-tag">未开写</span>
+  return (
+    <span className="cs-tag" data-tone={episode.imageReady >= episode.shotCount ? 'ok' : undefined}>
+      {episode.imageReady}/{episode.shotCount} 镜出图
+    </span>
   )
 }

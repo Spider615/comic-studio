@@ -7,7 +7,7 @@ import { ComicDb } from './db.js'
 import { generateSeriesBible, generateEpisodeScript, type EpisodeGenResult, type SeriesGenResult } from './llm-script.js'
 import { runPipeline } from './pipeline.js'
 import { beginRun, endRun, requestStop, isActive, RunAborted } from './runControl.js'
-import { cancelSeriesWrite, getSeriesWriteState, startSeriesWrite, type SeriesWriteState } from './series-write.js'
+import { getAutopilotState, resumeAutopilot, startAutopilot, stopAutopilot, type AutopilotScope, type AutopilotState } from './autopilot.js'
 import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, ShotRow } from './types.js'
 
 /**
@@ -86,7 +86,7 @@ export class ComicStudioService extends TypertRemoteService {
   // ── 项目（= 一部剧）层 ──────────────────────────────────────────
 
   @Remote('projectGet')
-  async projectGet(request: { id: string }): Promise<{ project: ProjectRow; characters: CharacterRow[]; episodes: { id: string; idx: number; title: string; logline: string; status: string; shotCount: number; imageReady: number }[] }> {
+  async projectGet(request: { id: string }): Promise<{ project: ProjectRow; characters: CharacterRow[]; episodes: { id: string; idx: number; title: string; logline: string; status: string; shotCount: number; imageReady: number; hasFilm: boolean }[] }> {
     const project = this.db.getProject(request.id)
     if (!project) throw new Error(`项目不存在：${request.id}`)
     return {
@@ -98,6 +98,7 @@ export class ComicStudioService extends TypertRemoteService {
           id: e.id, idx: e.idx, title: e.title, logline: e.logline, status: e.status,
           shotCount: shots.length,
           imageReady: shots.filter((s) => s.imageUrl != null && s.imageUrl !== '').length,
+          hasFilm: this.db.listDeliverables(e.id).some((d) => d.kind === 'mp4'),
         }
       }),
     }
@@ -122,26 +123,49 @@ export class ComicStudioService extends TypertRemoteService {
   }
 
   /**
-   * 一键写全部剧集：顺序把这部剧每一集的剧本都写出来（后台跑，前端轮询）。
+   * 一条龙：从这部剧的设定出发，补齐剧集 → 逐集写剧本 →（可选）逐集出图出片成片。
    *
-   * 必须顺序：第 N+1 集要读第 N 集的剧情摘要才能接上。详见 series-write.ts。
+   * 后台跑、前端轮询；两个阶段都必须顺序，理由见 autopilot.ts。
    */
-  @Remote('seriesScriptStart')
-  async seriesScriptStart(request: { projectId: string; targetCount: number; overwrite: boolean }): Promise<SeriesWriteState> {
-    return startSeriesWrite(this.ctx, this.db, request.projectId, {
+  @Remote('autopilotStart')
+  async autopilotStart(request: { projectId: string; targetCount: number; scope: AutopilotScope; overwriteScript: boolean }): Promise<AutopilotState> {
+    return this.withStage(startAutopilot(this.ctx, this.db, request.projectId, {
       targetCount: Math.max(1, Math.floor(request.targetCount)),
-      overwrite: request.overwrite,
-    })
+      scope: request.scope,
+      overwriteScript: request.overwriteScript,
+    }))
   }
 
-  @Remote('seriesScriptStatus')
-  async seriesScriptStatus(request: { projectId: string }): Promise<SeriesWriteState | null> {
-    return getSeriesWriteState(request.projectId)
+  @Remote('autopilotStatus')
+  async autopilotStatus(request: { projectId: string }): Promise<AutopilotState | null> {
+    const s = getAutopilotState(request.projectId)
+    return s === null ? null : this.withStage(s)
   }
 
-  @Remote('seriesScriptCancel')
-  async seriesScriptCancel(request: { projectId: string }): Promise<{ ok: boolean; note: string }> {
-    return cancelSeriesWrite(request.projectId)
+  @Remote('autopilotPause')
+  async autopilotPause(request: { projectId: string }): Promise<{ ok: boolean; note: string }> {
+    return stopAutopilot(request.projectId, 'paused')
+  }
+
+  @Remote('autopilotCancel')
+  async autopilotCancel(request: { projectId: string }): Promise<{ ok: boolean; note: string }> {
+    return stopAutopilot(request.projectId, 'cancelled')
+  }
+
+  @Remote('autopilotResume')
+  async autopilotResume(request: { projectId: string }): Promise<AutopilotState> {
+    return this.withStage(resumeAutopilot(this.ctx, this.db, request.projectId))
+  }
+
+  /**
+   * 补上出片细分阶段（images/videos/bgm/…）。
+   *
+   * 它只存在于 runs 行里，而编排器不碰库——所以在这一层现读，编排器就不用
+   * 为了一个展示字段去反复写库。
+   */
+  private withStage(s: AutopilotState): AutopilotState {
+    if (s.currentRunId === null) return { ...s, stage: null }
+    return { ...s, stage: this.db.getRun(s.currentRunId)?.stage ?? null }
   }
 
   // ── 剧集（= 第 N 集）层 ────────────────────────────────────────
@@ -290,6 +314,15 @@ export class ComicStudioService extends TypertRemoteService {
 
   @Remote('runStart')
   async runStart(request: { episodeId: string }): Promise<{ runId: string }> {
+    // 一条龙在跑的时候不许再单独生成某一集：编排器随时可能重写这一集的分镜，
+    // 两条流水线撞在同一批 shots 上会互相覆盖。UI 那边也锁了，这里是后手。
+    const ep0 = this.db.getEpisode(request.episodeId)
+    if (ep0) {
+      const auto = getAutopilotState(ep0.projectId)
+      if (auto !== null && auto.status === 'running') {
+        throw new Error('这部剧正在一条龙生成中。先在剧设定页暂停它，再单独生成某一集。')
+      }
+    }
     const running = this.db.latestRun(request.episodeId)
     if (running && running.status === 'running' && isActive(running.id)) {
       throw new Error('该集已有生成任务进行中，请先暂停或取消')

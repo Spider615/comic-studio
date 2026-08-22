@@ -30,10 +30,12 @@ export function makeStudioApi(ctx: any): StudioApi {
     projectGet: (request) => call('projectGet', request),
     projectSave: (request) => call('projectSave', request),
     projectBibleGenerate: (request) => call('projectBibleGenerate', request),
-    // 一键写全部剧集（后台顺序跑，前端轮询）
-    seriesScriptStart: (request) => call('seriesScriptStart', request),
-    seriesScriptStatus: (request) => call('seriesScriptStatus', request),
-    seriesScriptCancel: (request) => call('seriesScriptCancel', request),
+    // 一条龙：剧集 → 剧本 →（可选）出图出片成片。后台顺序跑，前端轮询。
+    autopilotStart: (request) => call('autopilotStart', request),
+    autopilotStatus: (request) => call('autopilotStatus', request),
+    autopilotPause: (request) => call('autopilotPause', request),
+    autopilotResume: (request) => call('autopilotResume', request),
+    autopilotCancel: (request) => call('autopilotCancel', request),
     // 剧集 = 第 N 集
     episodeCreate: (request) => call('episodeCreate', request),
     episodeDelete: (request) => call('episodeDelete', request),

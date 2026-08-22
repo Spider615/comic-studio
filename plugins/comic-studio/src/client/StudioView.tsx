@@ -29,24 +29,12 @@ import { SeriesView, type EpisodeSummary } from './SeriesView.js'
 import { PreviewPane } from './PreviewPane.js'
 import { ModeSwitch } from './ModeSwitch.js'
 import { GlyphClapper } from './icons.js'
-import { BatchWriteDialog, type BatchWritePlan } from './BatchWriteDialog.js'
+import { AutopilotDialog, type AutopilotPlan } from './AutopilotDialog.js'
+import { autopilotEndMessage, autopilotLabel, type AutopilotState } from './autopilotState.js'
 import { MediaViewer, type ViewerItem, type ViewerRequest } from './MediaViewer.js'
 import { ConfirmDialog, useToast, type ConfirmRequest } from './ui.js'
 import { MIN_SHOTS, useScriptDraft } from './scriptDraft.js'
 import { useSeriesDraft } from './seriesDraft.js'
-
-/** 批量写作的进度快照（服务端 series-write.ts 的镜像）。 */
-export interface SeriesWriteState {
-  projectId: string
-  status: 'running' | 'completed' | 'failed' | 'cancelled'
-  total: number
-  done: number
-  currentIdx: number | null
-  error: string | null
-  results: { idx: number; title: string; ok: boolean; error: string | null }[]
-  startedAt: number
-  finishedAt: number | null
-}
 
 export interface StudioApi {
   envStatus(): Promise<{ arkKey: boolean; ffmpeg: boolean }>
@@ -58,9 +46,11 @@ export interface StudioApi {
   projectGet(request: { id: string }): Promise<{ project: any; characters: any[]; episodes: EpisodeSummary[] }>
   projectSave(request: { id: string; title: string; synopsis: string; stylePrefix: string; characters: { name: string; appearance: string }[] }): Promise<null>
   projectBibleGenerate(request: { projectId: string; oneSentence: string }): Promise<{ ok: true; bible: any } | { ok: false; error: string }>
-  seriesScriptStart(request: { projectId: string; targetCount: number; overwrite: boolean }): Promise<SeriesWriteState>
-  seriesScriptStatus(request: { projectId: string }): Promise<SeriesWriteState | null>
-  seriesScriptCancel(request: { projectId: string }): Promise<{ ok: boolean; note: string }>
+  autopilotStart(request: { projectId: string; targetCount: number; scope: 'script' | 'full'; overwriteScript: boolean }): Promise<AutopilotState>
+  autopilotStatus(request: { projectId: string }): Promise<AutopilotState | null>
+  autopilotPause(request: { projectId: string }): Promise<{ ok: boolean; note: string }>
+  autopilotResume(request: { projectId: string }): Promise<AutopilotState>
+  autopilotCancel(request: { projectId: string }): Promise<{ ok: boolean; note: string }>
   episodeCreate(request: { projectId: string; title?: string }): Promise<{ id: string }>
   episodeDelete(request: { id: string }): Promise<null>
   episodeRename(request: { id: string; title: string }): Promise<null>
@@ -90,8 +80,8 @@ export function StudioView({ api }: { api: StudioApi }) {
   const [log, setLog] = React.useState('')
   const [asideOpen, setAsideOpen] = React.useState(true)
   const [confirm, setConfirm] = React.useState<ConfirmRequest | null>(null)
-  const [batchOpen, setBatchOpen] = React.useState(false)
-  const [batch, setBatch] = React.useState<SeriesWriteState | null>(null)
+  const [autoOpen, setAutoOpen] = React.useState(false)
+  const [auto, setAuto] = React.useState<AutopilotState | null>(null)
   // 大图查看器。中栏和右栏都要能打开它，所以状态放在两者的共同祖先。
   const [viewer, setViewer] = React.useState<ViewerRequest | null>(null)
   const openViewer = React.useCallback((items: ViewerItem[], index = 0) => {
@@ -124,48 +114,55 @@ export function StudioView({ api }: { api: StudioApi }) {
     } catch (e) { notify('剧设定加载失败：' + String(e), true) }
   }, [api, notify])
 
-  // 切到某部剧时先问一次批量写作状态：上次可能还在后台跑（服务端任务不随
+  // 切到某部剧时先问一次一条龙状态：上次可能还在后台跑（服务端任务不随
   // 页面走），不问的话界面会以为什么都没发生，还允许再点一次。
   React.useEffect(() => {
-    if (projectId === null) { setBatch(null); return }
+    if (projectId === null) { setAuto(null); return }
     let alive = true
-    void api.seriesScriptStatus({ projectId })
-      .then((st) => { if (alive) setBatch(st) })
-      .catch(() => { if (alive) setBatch(null) })
+    void api.autopilotStatus({ projectId })
+      .then((st) => { if (alive) setAuto(st) })
+      .catch(() => { if (alive) setAuto(null) })
     return () => { alive = false }
   }, [api, projectId])
 
-  // 批量写作进行中：每 2.5s 轮询，并在"又写完一集"时刷新剧设定页，
-  // 让剧集列表里的标题和梗概一集一集地长出来。
-  const batchRunning = batch !== null && batch.status === 'running'
+  // 一条龙进行中：每 2.5s 轮询，并在"又推进一集"时刷新剧设定页，
+  // 让剧集列表里的标题、梗概、出图进度一集一集地长出来。
+  const autoRunning = auto !== null && auto.status === 'running'
   React.useEffect(() => {
-    if (!batchRunning || projectId === null) return
-    let lastDone = batch?.done ?? 0
+    if (!autoRunning || projectId === null) return
+    let lastStep = -1
     const t = setInterval(async () => {
       try {
-        const st = await api.seriesScriptStatus({ projectId })
-        if (st === null) { setBatch(null); return }
+        const st = await api.autopilotStatus({ projectId })
+        if (st === null) { setAuto(null); return }
         if (st.status !== 'running') {
           clearInterval(t)
           // 顺序很重要：先把剧集列表刷成最新，最后才翻掉"运行中"。
-          // 反过来的话，进度条会比数据早一拍消失，刚写好的那一集有一瞬
-          // 仍显示「还没写这一集」——看上去像最后一集没写成。
+          // 反过来的话，进度条会比数据早一拍消失，刚做完的那一集有一瞬
+          // 仍显示旧状态——看上去像最后一集没做成。
           await loadSeries(projectId)
           await refreshProjects()
-          setBatch(st)
-          const msg = st.status === 'completed' ? `全部写完了，共 ${st.done} 集`
-            : st.status === 'cancelled' ? `已停止，已写好 ${st.done} 集`
-            : (st.error ?? '批量写作失败')
+          setAuto(st)
+          const msg = autopilotEndMessage(st)
           setLog(msg)
           notify(msg, st.status === 'failed')
           return
         }
-        setBatch(st)
-        if (st.done !== lastDone) { lastDone = st.done; void loadSeries(projectId); void refreshProjects() }
+        setAuto(st)
+        // 用户正停在一条龙当前在拍的那一集上：把它的 run 接过来，
+        // 剧集页右栏就能实时长出图和视频，而不是一片"待生成"。
+        if (st.phase === 'media' && st.currentRunId !== null) {
+          const filming = st.episodes.find((e) => e.idx === st.currentIdx)
+          if (filming !== undefined && filming.id === episodeId) {
+            setRun((prev: any) => (prev?.id === st.currentRunId ? prev : { id: st.currentRunId, status: 'running' }))
+          }
+        }
+        const step = st.scriptDone + st.mediaDone
+        if (step !== lastStep) { lastStep = step; void loadSeries(projectId); void refreshProjects() }
       } catch { /* 瞬时错误忽略，下一拍再问 */ }
     }, 2500)
     return () => clearInterval(t)
-  }, [batchRunning, projectId, api, loadSeries, refreshProjects, notify])
+  }, [autoRunning, projectId, episodeId, api, loadSeries, refreshProjects, notify])
 
   const loadSeq = React.useRef(0)
   const loadEpisode = React.useCallback(async (epId: string, keepRun = false) => {
@@ -227,7 +224,8 @@ export function StudioView({ api }: { api: StudioApi }) {
 
   const running = run?.status === 'running'
   const paused = run?.status === 'paused'
-  const locked = running || genBusy || batchRunning
+  const autoPaused = auto !== null && auto.status === 'paused'
+  const locked = running || genBusy || autoRunning
 
   const seriesReady = series !== null && series.project?.id === projectId
   // 切换剧集时 story 还是上一集的数据，草稿也还是上一集的内容。此刻若放行
@@ -322,27 +320,51 @@ export function StudioView({ api }: { api: StudioApi }) {
     finally { setSaveBusy(false) }
   }, [api, projectId, seriesDraft, seriesReady, saveBusy, loadSeries, refreshProjects, notify])
 
-  const startBatchWrite = async (plan: BatchWritePlan) => {
+  const startAutopilot = async (plan: AutopilotPlan) => {
     if (projectId === null) return
-    setBatchOpen(false)
-    setLog('批量写作已启动，按集号顺序写…')
+    setAutoOpen(false)
+    setLog(plan.scope === 'full' ? '一条龙已启动：按集号顺序写剧本，再逐集出片…' : '批量写作已启动，按集号顺序写…')
     try {
-      setBatch(await api.seriesScriptStart({ projectId, ...plan }))
+      const st = await api.autopilotStart({ projectId, ...plan })
+      setAuto(st)
       await refreshProjects()
       await loadSeries(projectId)
+      // 有可能还没等这一发请求返回就已经跑完了（比如每一集都在花钱之前就被
+      // 判为不可出片）。这时候轮询根本不会起来，收尾那句话得在这里补上，
+      // 否则底栏会一直停在「已启动…」。
+      if (st.status !== 'running') {
+        const msg = autopilotEndMessage(st)
+        setLog(msg)
+        notify(msg, st.status === 'failed')
+      }
     } catch (e) {
       setLog('启动失败：' + String(e))
       notify(String(e).replace(/^Error:\s*/, ''), true)
     }
   }
 
-  const stopBatchWrite = async () => {
+  /** 暂停 / 停止 / 继续。三个都只是发一个请求，随后拉一次最新状态。 */
+  const controlAutopilot = async (action: 'pause' | 'cancel' | 'resume') => {
     if (projectId === null) return
     try {
-      const r = await api.seriesScriptCancel({ projectId })
-      setLog(r.note)
-      setBatch(await api.seriesScriptStatus({ projectId }))
-    } catch (e) { notify('停止失败：' + String(e), true) }
+      if (action === 'resume') {
+        setAuto(await api.autopilotResume({ projectId }))
+        setLog('已继续：做完的会自动跳过')
+        return
+      }
+      const r = action === 'pause' ? await api.autopilotPause({ projectId }) : await api.autopilotCancel({ projectId })
+      const st = await api.autopilotStatus({ projectId })
+      setAuto(st)
+      // 已经停住了就直接报收尾那句话（比"已请求停止"准确），顺带刷一次列表——
+      // 停得快的时候轮询根本来不及跑终态分支。还在停的过程中就先报请求已发出。
+      if (st !== null && st.status !== 'running') {
+        setLog(autopilotEndMessage(st))
+        await loadSeries(projectId)
+        await refreshProjects()
+      } else {
+        setLog(r.note)
+      }
+    } catch (e) { notify(String(e).replace(/^Error:\s*/, ''), true) }
   }
 
   // ── 动作：本集 ────────────────────────────────────────
@@ -649,7 +671,7 @@ export function StudioView({ api }: { api: StudioApi }) {
                         requestRemoveEpisode={requestRemoveEpisode}
                         requestRemoveCastMember={requestRemoveCastMember}
                         requestRemoveSeries={requestRemoveSeries}
-                        batch={batch}
+                        auto={auto}
                         onViewPortrait={(name, src) => openViewer([{ kind: 'image', src, title: name, caption: '定妆图 · 全剧共用' }], 0)}
                       />
                       : <div className="cs-skeleton" aria-label="加载中"><i /><i /><i /></div>
@@ -704,10 +726,10 @@ export function StudioView({ api }: { api: StudioApi }) {
                     <>
                       <div className="cs-dock-meta">
                         <span>{seriesEpisodes.length} 集 · {seriesDraft.cast.length} 位角色</span>
-                        {batchRunning
-                          ? <span className="cs-tag" data-tone="run">
-                            写第 {batch?.currentIdx ?? '?'} 集 · {batch?.done ?? 0}/{batch?.total ?? 0}
-                          </span>
+                        {autoRunning
+                          ? <span className="cs-tag" data-tone="run">{autopilotLabel(auto!)}</span>
+                          : autoPaused
+                          ? <span className="cs-tag" data-tone="warn">已暂停</span>
                           : <SaveState dirty={seriesDraft.dirty} />}
                         <span className="cs-dock-msg" title={log}>{log}</span>
                       </div>
@@ -721,21 +743,33 @@ export function StudioView({ api }: { api: StudioApi }) {
                       >
                         {saveBusy ? '保存中…' : '保存剧设定'}
                       </Button>
-                      {batchRunning ? (
-                        <Button variant="outline" className="cs-btn-danger"
-                          icon={<IconStopFill16 size={16} />} onClick={() => { void stopBatchWrite() }}
-                          title="当前这一集写完就停，已写好的都保留">
-                          停止写作
-                        </Button>
+                      {autoRunning ? (
+                        <>
+                          <Button variant="outline" icon={<IconPauseOutline16 size={16} />}
+                            title="当前这一步做完就停，已完成的都保留，之后可以继续"
+                            onClick={() => { void controlAutopilot('pause') }}>暂停</Button>
+                          <Button variant="outline" className="cs-btn-danger"
+                            icon={<IconStopFill16 size={16} />} title="中断整条流程，不再继续；已完成的都保留"
+                            onClick={() => { void controlAutopilot('cancel') }}>停止</Button>
+                        </>
+                      ) : autoPaused ? (
+                        <>
+                          <Button variant="outline" className="cs-btn-danger"
+                            icon={<IconStopFill16 size={16} />} title="不再继续这一趟；已完成的都保留"
+                            onClick={() => { void controlAutopilot('cancel') }}>结束</Button>
+                          <Button variant="primary" icon={<IconPlayOutline16 size={16} />}
+                            title="接着上次的进度往下跑，已完成的自动跳过"
+                            onClick={() => { void controlAutopilot('resume') }}>继续</Button>
+                        </>
                       ) : (
                         <Button
                           variant="primary"
                           icon={<IconSparkle16 size={16} />}
                           disabled={locked || seriesDraft.cast.length === 0}
                           title={seriesDraft.cast.length === 0 ? '先立项，定下剧名、主线与角色班底' : undefined}
-                          onClick={() => setBatchOpen(true)}
+                          onClick={() => setAutoOpen(true)}
                         >
-                          一键写全部剧集
+                          一键成片
                         </Button>
                       )}
                     </>
@@ -759,11 +793,15 @@ export function StudioView({ api }: { api: StudioApi }) {
       </div>
 
       {toastNode}
-      <BatchWriteDialog
-        open={batchOpen}
+      <AutopilotDialog
+        open={autoOpen}
         episodes={seriesEpisodes}
-        onClose={() => setBatchOpen(false)}
-        onStart={(plan) => { void startBatchWrite(plan) }}
+        canMakeFilm={env === null || (env.arkKey && env.ffmpeg)}
+        filmBlockedReason={env === null || (env.arkKey && env.ffmpeg) ? null
+          : !env.arkKey ? '缺少 ARK_API_KEY，出不了图也出不了片'
+          : '找不到 ffmpeg，拼不出成片'}
+        onClose={() => setAutoOpen(false)}
+        onStart={(plan) => { void startAutopilot(plan) }}
       />
       <MediaViewer
         request={viewer}

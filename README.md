@@ -1,6 +1,6 @@
 # 短剧梦工厂
 
-一句话立项，量产 AI 短剧的本机平台：定下剧名 / 主线 / 角色班底 → 按集顺序写剧本（每集接着上一集）→ 逐镜出图、出片、配乐 → 交付剪映草稿或成片 MP4。入口是 dsh web UI 右上角的「短剧工场」。
+一句话立项，量产 AI 短剧的本机平台：定下剧名 / 主线 / 角色班底 → 按集顺序写剧本（每集接着上一集）→ 逐镜出图、出片、配乐 → 交付剪映草稿或成片 MP4。立项之后可以「一键成片」，把后面整条流程交给它顺序跑完，中途随时暂停 / 继续 / 停止。入口是 dsh web UI 右上角的「短剧工场」。
 
 底座是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（CLI 名 `dsh`）—— DeepSeek 官方于 2026-08-13 开源的 agent 运行框架（MIT），架构上「一切皆插件」，底层是 [Cordis](https://github.com/cordiverse/cordis)。本目录 = 版本锁 + 启动脚本 + 一组自研插件。
 
@@ -68,6 +68,7 @@ npx dsh web --help                           # web app 的帮助（跟上面不�
 |---|---|
 | `plugins/hello/` | 最小样例（JS），注册一个 `greet` 工具，用来验证链路 |
 | `plugins/jcaigc/` | **剪映路线**（TS）：接简创AIGC 草稿 API，7 个工具。可人工精修，但要 Windows 渲染机且全局串行。见 [README](plugins/jcaigc/README.md) |
+| `plugins/comic-studio/` | **短剧工场**（TS + 客户端 UI）：项目=一部剧、剧集=第 N 集的两级工作台，写剧本 / 出图 / 出片 / 拼成片，含「一键成片」编排器 |
 | `plugins/comic-ffmpeg/` | **ffmpeg 路线**（TS）：本地渲染，4 个工具。Linux 可跑、可并行、无外部计费。见 [README](plugins/comic-ffmpeg/README.md) |
 
 两条出片路径并存，agent 按需选：全自动批量出片走 `video_*`，需要人工精修走 `draft_*`。

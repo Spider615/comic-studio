@@ -258,8 +258,29 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
 .cs-batchbar[data-tone="err"]{
   background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);
 }
+.cs-batchbar[data-tone="warn"]{
+  background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);
+}
 
-/* 一键写全部剧集的选项弹窗 */
+/* 一键成片的选项弹窗 */
+/* 做到哪一步，是这个弹窗里最贵的一个选择——所以不用下拉也不用单选圆点，
+   摊成两张卡片，各自把"会发生什么"写在脸上。 */
+.cs-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cs-scope-card{
+  display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;
+  padding:11px 12px;border-radius:10px;cursor:pointer;
+  border:1px solid var(--dsw-alias-border-primary);background:var(--dsw-alias-bg-module-platform);
+  transition:border-color .14s,background .14s;
+}
+.cs-scope-card:hover:not(:disabled){border-color:var(--dsw-alias-border-secondary)}
+.cs-scope-card[data-on="true"]{
+  border-color:var(--dsw-alias-button-primary-fill);
+  background:var(--dsw-alias-state-business-tertiary);
+}
+.cs-scope-card:disabled{opacity:.5;cursor:not-allowed}
+.cs-scope-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.cs-scope-note{font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
+.cs-batch-summary > div + div{margin-top:3px}
 .cs-batch{display:flex;flex-direction:column;gap:14px}
 .cs-batch-row{display:flex;align-items:center;gap:8px}
 .cs-batch-label{font-size:13px;color:var(--dsw-alias-label-secondary)}

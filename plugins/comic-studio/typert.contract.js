@@ -141,6 +141,8 @@ const episodeSummary$schema = z.object({
   status: z.string(),
   shotCount: z.number(),
   imageReady: z.number(),
+  /** 已经出过成片。剧集列表据此标「已出片」，一条龙据此决定跳不跳这一集。 */
+  hasFilm: z.boolean(),
 })
 
 // ---- 入参 schema ---------------------------------------------------------
@@ -158,8 +160,13 @@ const projectSaveParameter$schema = z.object({
   characters: z.array(castMember$schema),
 })
 const projectBibleGenerateParameter$schema = z.object({ projectId: z.string(), oneSentence: z.string() })
-const seriesScriptStartParameter$schema = z.object({ projectId: z.string(), targetCount: z.number(), overwrite: z.boolean() })
-const seriesScriptParameter$schema = z.object({ projectId: z.string() })
+const autopilotStartParameter$schema = z.object({
+  projectId: z.string(),
+  targetCount: z.number(),
+  scope: z.enum(['script', 'full']),
+  overwriteScript: z.boolean(),
+})
+const autopilotProjectParameter$schema = z.object({ projectId: z.string() })
 const episodeCreateParameter$schema = z.object({ projectId: z.string(), title: z.string().optional() })
 const episodeDeleteParameter$schema = z.object({ id: z.string() })
 const episodeRenameParameter$schema = z.object({ id: z.string(), title: z.string() })
@@ -214,22 +221,35 @@ const episodeScriptGenerateResult$schema = z.union([
   z.object({ ok: z.literal(false), error: z.string() }),
 ])
 
-/** 批量写作的进度快照。 */
-const seriesWriteState$schema = z.object({
+/** 一条龙的进度快照（服务端 autopilot.ts 的镜像）。 */
+const autopilotState$schema = z.object({
   projectId: z.string(),
   status: z.string(),
-  total: z.number(),
-  done: z.number(),
+  phase: z.string().nullable(),
   currentIdx: z.number().nullable(),
-  error: z.string().nullable(),
-  results: z.array(z.object({
+  currentRunId: z.string().nullable(),
+  stage: z.string().nullable(),
+  episodes: z.array(z.object({
+    id: z.string(),
     idx: z.number(),
     title: z.string(),
-    ok: z.boolean(),
-    error: z.string().nullable(),
+    script: z.string(),
+    media: z.string(),
+    note: z.string().nullable(),
   })),
+  scriptDone: z.number(),
+  scriptTotal: z.number(),
+  mediaDone: z.number(),
+  mediaTotal: z.number(),
+  failed: z.number(),
+  error: z.string().nullable(),
   startedAt: z.number(),
   finishedAt: z.number().nullable(),
+  plan: z.object({
+    targetCount: z.number(),
+    scope: z.string(),
+    overwriteScript: z.boolean(),
+  }),
 })
 
 const noteResult$schema = z.object({ ok: z.boolean(), note: z.string() })
@@ -282,9 +302,11 @@ export const INVOCATIONS = [
   direct('projectGet', [jsonParameter('ProjectGetRequest', projectGetParameter$schema)], strictResult('ProjectGetResult', projectGetResult$schema)),
   direct('projectSave', [jsonParameter('ProjectSaveRequest', projectSaveParameter$schema)], strictResult('Void', voidResult$schema)),
   direct('projectBibleGenerate', [jsonParameter('ProjectBibleGenerateRequest', projectBibleGenerateParameter$schema)], strictResult('ProjectBibleGenerateResult', projectBibleGenerateResult$schema)),
-  direct('seriesScriptStart', [jsonParameter('SeriesScriptStartRequest', seriesScriptStartParameter$schema)], strictResult('SeriesWriteState', seriesWriteState$schema)),
-  direct('seriesScriptStatus', [jsonParameter('SeriesScriptStatusRequest', seriesScriptParameter$schema)], strictResult('SeriesWriteStateOrNull', seriesWriteState$schema.nullable())),
-  direct('seriesScriptCancel', [jsonParameter('SeriesScriptCancelRequest', seriesScriptParameter$schema)], strictResult('NoteResult', noteResult$schema)),
+  direct('autopilotStart', [jsonParameter('AutopilotStartRequest', autopilotStartParameter$schema)], strictResult('AutopilotState', autopilotState$schema)),
+  direct('autopilotStatus', [jsonParameter('AutopilotProjectRequest', autopilotProjectParameter$schema)], strictResult('AutopilotStateOrNull', autopilotState$schema.nullable())),
+  direct('autopilotPause', [jsonParameter('AutopilotProjectRequest', autopilotProjectParameter$schema)], strictResult('NoteResult', noteResult$schema)),
+  direct('autopilotResume', [jsonParameter('AutopilotProjectRequest', autopilotProjectParameter$schema)], strictResult('AutopilotState', autopilotState$schema)),
+  direct('autopilotCancel', [jsonParameter('AutopilotProjectRequest', autopilotProjectParameter$schema)], strictResult('NoteResult', noteResult$schema)),
   direct('episodeCreate', [jsonParameter('EpisodeCreateRequest', episodeCreateParameter$schema)], strictResult('EpisodeCreateResult', idResult$schema)),
   direct('episodeDelete', [jsonParameter('EpisodeDeleteRequest', episodeDeleteParameter$schema)], strictResult('Void', voidResult$schema)),
   direct('episodeRename', [jsonParameter('EpisodeRenameRequest', episodeRenameParameter$schema)], strictResult('Void', voidResult$schema)),
@@ -320,9 +342,11 @@ export const MODEL = {
         member('projectGet', "@Remote('projectGet') projectGet(request: ProjectGetRequest): Promise<ProjectGetResult>"),
         member('projectSave', "@Remote('projectSave') projectSave(request: ProjectSaveRequest): Promise<null>"),
         member('projectBibleGenerate', "@Remote('projectBibleGenerate') projectBibleGenerate(request: ProjectBibleGenerateRequest): Promise<ProjectBibleGenerateResult>"),
-        member('seriesScriptStart', "@Remote('seriesScriptStart') seriesScriptStart(request: SeriesScriptStartRequest): Promise<SeriesWriteState>"),
-        member('seriesScriptStatus', "@Remote('seriesScriptStatus') seriesScriptStatus(request: SeriesScriptStatusRequest): Promise<SeriesWriteState | null>"),
-        member('seriesScriptCancel', "@Remote('seriesScriptCancel') seriesScriptCancel(request: SeriesScriptCancelRequest): Promise<NoteResult>"),
+        member('autopilotStart', "@Remote('autopilotStart') autopilotStart(request: AutopilotStartRequest): Promise<AutopilotState>"),
+        member('autopilotStatus', "@Remote('autopilotStatus') autopilotStatus(request: AutopilotProjectRequest): Promise<AutopilotState | null>"),
+        member('autopilotPause', "@Remote('autopilotPause') autopilotPause(request: AutopilotProjectRequest): Promise<NoteResult>"),
+        member('autopilotResume', "@Remote('autopilotResume') autopilotResume(request: AutopilotProjectRequest): Promise<AutopilotState>"),
+        member('autopilotCancel', "@Remote('autopilotCancel') autopilotCancel(request: AutopilotProjectRequest): Promise<NoteResult>"),
         member('episodeCreate', "@Remote('episodeCreate') episodeCreate(request: EpisodeCreateRequest): Promise<EpisodeCreateResult>"),
         member('episodeDelete', "@Remote('episodeDelete') episodeDelete(request: EpisodeDeleteRequest): Promise<null>"),
         member('episodeRename', "@Remote('episodeRename') episodeRename(request: EpisodeRenameRequest): Promise<null>"),
@@ -346,12 +370,12 @@ export const MODEL = {
         type('ProjectSaveRequest', 'export interface ProjectSaveRequest { readonly id: string; readonly title: string; readonly synopsis: string; readonly stylePrefix: string; readonly characters: readonly CastMember[] }'),
         type('ProjectBibleGenerateRequest', 'export interface ProjectBibleGenerateRequest { readonly projectId: string; readonly oneSentence: string }'),
         type('ProjectBibleGenerateResult', 'export type ProjectBibleGenerateResult = { readonly ok: true; readonly bible: SeriesBible } | { readonly ok: false; readonly error: string }'),
-        type('SeriesScriptStartRequest', 'export interface SeriesScriptStartRequest { readonly projectId: string; readonly targetCount: number; readonly overwrite: boolean }'),
-        type('SeriesScriptStatusRequest', 'export interface SeriesScriptStatusRequest { readonly projectId: string }'),
-        type('SeriesScriptCancelRequest', 'export interface SeriesScriptCancelRequest { readonly projectId: string }'),
-        type('SeriesWriteState', 'export interface SeriesWriteState { readonly projectId: string; readonly status: string; readonly total: number; readonly done: number; readonly currentIdx: number | null; readonly error: string | null; readonly results: readonly SeriesWriteResult[]; readonly startedAt: number; readonly finishedAt: number | null }'),
-        type('SeriesWriteStateOrNull', 'export type SeriesWriteStateOrNull = SeriesWriteState | null'),
-        type('SeriesWriteResult', 'export interface SeriesWriteResult { readonly idx: number; readonly title: string; readonly ok: boolean; readonly error: string | null }'),
+        type('AutopilotStartRequest', "export interface AutopilotStartRequest { readonly projectId: string; readonly targetCount: number; readonly scope: 'script' | 'full'; readonly overwriteScript: boolean }"),
+        type('AutopilotProjectRequest', 'export interface AutopilotProjectRequest { readonly projectId: string }'),
+        type('AutopilotState', 'export interface AutopilotState { readonly projectId: string; readonly status: string; readonly phase: string | null; readonly currentIdx: number | null; readonly currentRunId: string | null; readonly stage: string | null; readonly episodes: readonly AutopilotEpisodeState[]; readonly scriptDone: number; readonly scriptTotal: number; readonly mediaDone: number; readonly mediaTotal: number; readonly failed: number; readonly error: string | null; readonly startedAt: number; readonly finishedAt: number | null; readonly plan: AutopilotPlan }'),
+        type('AutopilotStateOrNull', 'export type AutopilotStateOrNull = AutopilotState | null'),
+        type('AutopilotEpisodeState', 'export interface AutopilotEpisodeState { readonly id: string; readonly idx: number; readonly title: string; readonly script: string; readonly media: string; readonly note: string | null }'),
+        type('AutopilotPlan', 'export interface AutopilotPlan { readonly targetCount: number; readonly scope: string; readonly overwriteScript: boolean }'),
         type('NoteResult', 'export interface NoteResult { readonly ok: boolean; readonly note: string }'),
         type('EpisodeCreateRequest', 'export interface EpisodeCreateRequest { readonly projectId: string; readonly title?: string }'),
         type('EpisodeCreateResult', 'export interface EpisodeCreateResult { readonly id: string }'),
@@ -372,7 +396,7 @@ export const MODEL = {
         type('SeriesBible', 'export interface SeriesBible { readonly title: string; readonly synopsis: string; readonly stylePrefix: string; readonly characters: readonly CastMember[] }'),
         type('EpisodeScript', 'export interface EpisodeScript { readonly title: string; readonly logline: string; readonly shots: readonly EpisodeScriptShot[] }'),
         type('EpisodeScriptShot', 'export interface EpisodeScriptShot { readonly characters: readonly string[]; readonly imagePrompt: string; readonly motionPrompt: string; readonly duration: number; readonly subtitleText: string }'),
-        type('EpisodeSummary', 'export interface EpisodeSummary { readonly id: string; readonly idx: number; readonly title: string; readonly logline: string; readonly status: string; readonly shotCount: number; readonly imageReady: number }'),
+        type('EpisodeSummary', 'export interface EpisodeSummary { readonly id: string; readonly idx: number; readonly title: string; readonly logline: string; readonly status: string; readonly shotCount: number; readonly imageReady: number; readonly hasFilm: boolean }'),
         type('ProjectRow', 'export interface ProjectRow { readonly id: string; readonly title: string; readonly synopsis: string; readonly stylePrefix: string; readonly coverShotId: string | null; readonly status: string; readonly createdAt: number; readonly updatedAt: number }'),
         type('EpisodeRow', 'export interface EpisodeRow { readonly id: string; readonly projectId: string; readonly idx: number; readonly title: string; readonly logline: string; readonly status: string; readonly createdAt: number; readonly updatedAt: number }'),
         type('CharacterRow', 'export interface CharacterRow { readonly id: string; readonly projectId: string; readonly name: string; readonly appearance: string; readonly refUrl: string | null; readonly archiveUrl: string | null; readonly status: string; readonly error: string | null }'),
