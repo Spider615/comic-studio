@@ -5,6 +5,7 @@ dist/
 
 # 本地工具的临时状态（含 server.pid 这类运行时垃圾）
 .superpowers/
+.worktrees/
 
 # 构建中间产物：client.raw.js 只是 wrap 前的半成品，
 # .map 里内嵌了一份完整源码，跟 src/ 重复
