@@ -286,6 +286,15 @@ export const PASSTHROUGH_ENV_NAMES = [
   'DEEPSEEK_API_KEY',
   'ARK_API_KEY',
   'JCAIGC_API_KEY',
-  'S3_ENDPOINT', 'S3_ACCESS_KEY', 'S3_SECRET_KEY', 'S3_BUCKET', 'S3_PUBLIC_BASE_URL',
+  'S3_ENDPOINT', 'S3_ACCESS_KEY', 'S3_SECRET_KEY', 'S3_BUCKET', 'S3_REGION', 'S3_PUBLIC_BASE_URL',
   'COMIC_SCRIPT_PROVIDER', 'COMIC_SCRIPT_MODEL',
+  // ffmpeg 的四条绝对路径。**靠 PATH 兜不住**，两条独立的理由：
+  //   · 本机的 /opt/homebrew/bin/ffmpeg 是常规版，没编 libass/libfreetype，
+  //     subtitles / ass / drawtext 三个 filter 全缺；能用的是 keg-only 的
+  //     ffmpeg-full，它按设计就不在 PATH 上（不能顶掉别的服务在用的那个）。
+  //   · comic-studio 那套的默认值是 $DSH_HOME/comic-studio/bin/ffmpeg —— 一个
+  //     每个用户 home 里都不存在的路径，根本不查 PATH。
+  // 漏了这四条的症状是「出图出片都正常，最后烧字幕那一步失败」，而且只在
+  // 网关后面出现（`npm run web` 是继承整个 .env 的，看不出来）。
+  'FFMPEG_BIN', 'FFPROBE_BIN', 'COMIC_FFMPEG_BIN', 'COMIC_FFPROBE_BIN',
 ]

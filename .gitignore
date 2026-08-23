@@ -11,3 +11,15 @@ dist/
 # .map 里内嵌了一份完整源码，跟 src/ 重复
 *.js.map
 plugins/*/lib/client.raw.js
+
+# .env 的时间戳备份。跟 .env 一样是明文密钥，漏进公开仓库的代价一样大，
+# 所以连同 .env 一起挡在门外。
+.env.bak.*
+
+# 隧道配置。它本身没有凭据（认证靠 /etc/cloudflared 下那个 JSON），但列着
+# 这台机器上全部 16 个域名和它们的内网端口 —— 这个仓库是公开的，那张表不该
+# 跟着走。要重建照 deploy/install-ingress.sh 的说明来。
+deploy/cloudflared-config.yml
+
+# macOS Finder 的目录元数据
+.DS_Store
