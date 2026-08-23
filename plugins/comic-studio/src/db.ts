@@ -3,7 +3,8 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
-import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, SeriesBible, ShotRow } from './types.js'
+import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, SeriesBible, ShotRow, VideoResolution } from './types.js'
+import { DEFAULT_VIDEO_RESOLUTION, isVideoResolution } from './types.ts'
 
 const SCHEMA_V1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied_at INT NOT NULL);
@@ -37,6 +38,25 @@ CREATE TABLE characters_v2(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFEREN
 CREATE UNIQUE INDEX idx_characters_project_name ON characters_v2(project_id, name);
 `
 
+/**
+ * v3：分辨率落到剧集上。
+ *
+ * 为什么不是"生成时选一次"的临时参数：成片靠 concat + `-c copy` 流拷贝拼接，
+ * 一集里混着 720p 和 1080p 的段，拼出来的 mp4 会同时含两种尺寸的帧、容器头只
+ * 声明其中一种（实测）。runResume 与 shotRetry 都得读到同一个值才不会拼坏。
+ *
+ * 回填不能一刀切成默认值：**这一列加上去之前生成的视频段全是 1080p**
+ * （旧代码里 dsh-ark 的 client 在漏传 resolution 时补 '1080p'）。把这些集
+ * 标成 720p，用户下一次 runResume 续跑就正好踩中上面那个坑。所以凡是已经
+ * 出过视频段的集一律回填 '1080p'，只有没出过片的才吃新默认值。
+ */
+const SCHEMA_V3 = `
+ALTER TABLE episodes ADD COLUMN video_resolution TEXT NOT NULL DEFAULT '720p';
+UPDATE episodes SET video_resolution = '1080p' WHERE id IN (
+  SELECT DISTINCT episode_id FROM shots WHERE video_url IS NOT NULL AND video_url != ''
+);
+`
+
 // SQLite 行字段是 snake_case，接口是 camelCase；所有 SELECT 返回处都要经过这些映射函数。
 type RawRow = Record<string, any>
 
@@ -46,7 +66,8 @@ function mapProjectRow(r: RawRow): ProjectRow {
 
 function mapEpisodeRow(r: RawRow): EpisodeRow {
   // style_prefix 列是 v1 遗留，不再映射：画风统一在项目层。
-  return { id: r.id, projectId: r.project_id, idx: r.idx, title: r.title, logline: r.logline, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at }
+  // video_resolution 认不出来的值一律当默认档：库里存了脏值也不能让整行读不出来。
+  return { id: r.id, projectId: r.project_id, idx: r.idx, title: r.title, logline: r.logline, videoResolution: isVideoResolution(r.video_resolution) ? r.video_resolution : DEFAULT_VIDEO_RESOLUTION, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at }
 }
 
 function mapCharacterRow(r: RawRow): CharacterRow {
@@ -101,6 +122,13 @@ export class ComicDb {
         this.liftSeriesFieldsToProject()
         this.db.exec('DROP TABLE characters; ALTER TABLE characters_v2 RENAME TO characters;')
         this.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (2, ?)').run(Date.now())
+        this.db.exec('COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    }
+    if (current < 3) {
+      this.db.exec('BEGIN'); try {
+        this.db.exec(SCHEMA_V3)
+        this.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (3, ?)').run(Date.now())
         this.db.exec('COMMIT')
       } catch (e) { this.db.exec('ROLLBACK'); throw e }
     }
@@ -184,16 +212,48 @@ export class ComicDb {
   listEpisodes(projectId: string): EpisodeRow[] { return this.db.prepare('SELECT * FROM episodes WHERE project_id = ? ORDER BY idx').all(projectId).map(mapEpisodeRow) }
   getEpisode(id: string): EpisodeRow | undefined { const r = this.db.prepare('SELECT * FROM episodes WHERE id = ?').get(id); return r ? mapEpisodeRow(r) : undefined }
   createEpisode(projectId: string, idx: number, title: string): EpisodeRow {
-    const ep: EpisodeRow = { id: randomUUID(), projectId, idx, title, logline: '', status: 'idle', createdAt: Date.now(), updatedAt: Date.now() }
-    this.db.prepare('INSERT INTO episodes(id,project_id,idx,title,logline,style_prefix,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run(ep.id, ep.projectId, ep.idx, ep.title, ep.logline, '', ep.status, ep.createdAt, ep.updatedAt)
+    const ep: EpisodeRow = { id: randomUUID(), projectId, idx, title, logline: '', videoResolution: DEFAULT_VIDEO_RESOLUTION, status: 'idle', createdAt: Date.now(), updatedAt: Date.now() }
+    this.db.prepare('INSERT INTO episodes(id,project_id,idx,title,logline,style_prefix,video_resolution,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(ep.id, ep.projectId, ep.idx, ep.title, ep.logline, '', ep.videoResolution, ep.status, ep.createdAt, ep.updatedAt)
     return ep
   }
+  /** 改分辨率不走这里——那要连带作废已出的视频段，见 setEpisodeResolution。 */
   updateEpisode(id: string, patch: Partial<Pick<EpisodeRow, 'title' | 'logline' | 'status'>>): void {
     const ep = this.getEpisode(id); if (!ep) throw new Error('episode not found')
     const next = { ...ep, ...patch }
     this.db.prepare('UPDATE episodes SET title=?, logline=?, status=?, updated_at=? WHERE id=?')
       .run(next.title, next.logline, next.status, Date.now(), id)
+  }
+
+  /**
+   * 换分辨率：作废本集已生成的视频段，返回被作废的段数。
+   *
+   * 必须连带作废——一集里混着两种分辨率的段，concat `-c copy` 会拼出一个
+   * 同时含两种尺寸帧的坏 mp4（实测）。分镜图保留：图是 1440x2560 出的，
+   * 跟视频分辨率无关，重出视频不需要重出图，省一笔。
+   * 分辨率没变则一个字都不动，也不返回作废数——避免手滑点回原值白烧钱。
+   */
+  setEpisodeResolution(id: string, resolution: VideoResolution): { changed: boolean; discardedVideos: number } {
+    // 白名单校验放在最底层：脏值宁可原地拒绝，也不能流到方舟请求里。
+    if (!isVideoResolution(resolution)) throw new Error(`不支持的分辨率：${resolution}`)
+    const ep = this.getEpisode(id); if (!ep) throw new Error('episode not found')
+    if (ep.videoResolution === resolution) return { changed: false, discardedVideos: 0 }
+    this.db.exec('BEGIN'); try {
+      const affected = this.db.prepare(
+        "SELECT COUNT(*) AS n FROM shots WHERE episode_id = ? AND video_url IS NOT NULL AND video_url != ''",
+      ).get(id) as RawRow
+      this.db.prepare(
+        "UPDATE shots SET video_url = NULL, video_actual_duration = NULL, seed = NULL,"
+        + " status = CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 'image_ready' ELSE 'pending' END"
+        + " WHERE episode_id = ? AND video_url IS NOT NULL AND video_url != ''",
+      ).run(id)
+      // ⚠️ 故意**不**碰 updated_at。前端的剧本草稿是按 episode.updatedAt 播种的
+      // （client/scriptDraft.ts 的 seedOf），一 bump 就地重置——用户改了台词还没保存
+      // 时切一下清晰度，编辑就没了。分辨率不是剧本内容，本来也不该算作剧本被改写。
+      this.db.prepare('UPDATE episodes SET video_resolution = ? WHERE id = ?').run(resolution, id)
+      this.db.exec('COMMIT')
+      return { changed: true, discardedVideos: Number(affected?.n ?? 0) }
+    } catch (e) { this.db.exec('ROLLBACK'); throw e }
   }
   deleteEpisode(id: string): void {
     const ep = this.getEpisode(id); if (!ep) return

@@ -20,13 +20,24 @@
  * 3. **返回压缩摘要，不返回原始行。** 整张分镜表 dump 进上下文既烧 token 又
  *    让模型抓不住重点，所以每个工具自己把结果收成人话。
  *
+ * ── 为什么有两个「会等」的工具 ─────────────────────────────────────────
+ * 写 12 集剧本、给一集出片，都是**启动即返回**的后台任务；界面靠轮询显示进度，
+ * 而对话里的模型没有轮询循环，它只在被说话时醒一次。少了这两个工具，模型能做
+ * 的只有回一句「你回来问我进度」——用户按下「写 12 集」之后就没人在等它了。
+ *
+ * `studio_autopilot_wait` / `studio_run_wait` 会一直阻塞到任务落终态再返回，
+ * 于是那一轮对话就一直开着，等到了直接把成果汇总出去。它们返回的不是计数，
+ * 是**每一集写成了什么**——「盯完了告诉我」要的是结果，不是进度条。
+ *
  * 注册进的是**全局层**（宿主 `ctx.tools`），对每个 agent 可见。对话 preset 里
  * 那份 allow-list（agent-presets/chat/）再决定放行哪些——两边要一起改。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { AutopilotState } from './autopilot.js'
-import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, ShotRow } from './types.js'
+import type { AgentLike, StudioWaitResult } from './jobs.js'
+import { humanDuration } from './report.js'
+import type { CharacterRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, ShotRow } from './types.js'
 
 /** 工场服务的最小面：只列本文件真正调到的方法，避免把 service 的具体类耦合进来。 */
 interface StudioLike {
@@ -38,15 +49,18 @@ interface StudioLike {
   episodeCreate(r: { projectId: string; title?: string }): Promise<{ id: string }>
   episodeScriptGenerate(r: { episodeId: string; hint: string }, signal?: AbortSignal): Promise<({ ok: true; script: EpisodeScript } | { ok: false; error: string }) & { bibleCreated?: boolean }>
   episodeStoryboardGet(r: { episodeId: string }): Promise<{ project: ProjectRow; episode: EpisodeRow; script: EpisodeScript; shots: ShotRow[]; characters: CharacterRow[]; latestRun: RunRow | null }>
-  runStart(r: { episodeId: string }): Promise<{ runId: string }>
-  runStatus(r: { runId: string }): Promise<{ run: RunRow; shots: ShotRow[]; deliverables: DeliverableRow[] }>
+  runStart(r: { episodeId: string }, watcher?: AgentLike): Promise<{ runId: string }>
+  runWait(r: { runId: string; timeoutMs: number }, signal?: AbortSignal): Promise<StudioWaitResult>
+  runReport(runId: string): string
   runCancel(r: { runId: string }): Promise<{ ok: boolean; note: string }>
   shotRetry(r: { shotId: string; scope?: 'video' | 'all' }): Promise<{ scope: string; keptImage: boolean }>
-  autopilotStart(r: { projectId: string; targetCount: number; scope: 'script' | 'full'; overwriteScript: boolean }): Promise<AutopilotState>
+  autopilotStart(r: { projectId: string; targetCount: number; scope: 'script' | 'full'; overwriteScript: boolean }, watcher?: AgentLike): Promise<AutopilotState>
   autopilotStatus(r: { projectId: string }): Promise<AutopilotState | null>
+  autopilotWait(r: { projectId: string; timeoutMs: number }, signal?: AbortSignal): Promise<StudioWaitResult>
+  autopilotReport(state: AutopilotState): string
   autopilotPause(r: { projectId: string }): Promise<{ ok: boolean; note: string }>
   autopilotCancel(r: { projectId: string }): Promise<{ ok: boolean; note: string }>
-  autopilotResume(r: { projectId: string }): Promise<AutopilotState>
+  autopilotResume(r: { projectId: string }, watcher?: AgentLike): Promise<AutopilotState>
 }
 
 /** 这个模块注册的全部工具名。对话 preset 的 allow-list 直接引它，免得两边抄岔。 */
@@ -61,10 +75,12 @@ export const STUDIO_TOOL_NAMES = [
   'studio_storyboard_get',
   'studio_run_start',
   'studio_run_status',
+  'studio_run_wait',
   'studio_run_cancel',
   'studio_shot_retry',
   'studio_autopilot_start',
   'studio_autopilot_status',
+  'studio_autopilot_wait',
   'studio_autopilot_pause',
   'studio_autopilot_resume',
   'studio_autopilot_cancel',
@@ -99,6 +115,27 @@ function autopilotLine(s: AutopilotState): string {
     + `  剧本 ${s.scriptDone}/${s.scriptTotal}，出片 ${s.mediaDone}/${s.mediaTotal}${s.failed > 0 ? `，失败 ${s.failed} 集` : ''}\n`
     + (s.error === null ? '' : `  错误：${s.error}\n`)
 }
+
+/**
+ * wait 类工具单次最多盯多久。
+ *
+ * 一次工具调用不能没有边界：scope=full 的一条龙可能跑几个小时，中途网关的
+ * 空闲回收、浏览器断线、模型侧重试都可能插进来。到点先带着当前进度回一趟，
+ * 要接着盯就再调一次——每一次返回都是一个检查点。默认 15 分钟：够写完十几集
+ * 剧本，又不至于长到中间毫无动静。
+ */
+const WAIT_DEFAULT_SECONDS = 900
+const WAIT_MAX_SECONDS = 3600
+
+/** 把模型给的 timeout_seconds 收进合法区间。 */
+function waitMs(seconds: number | undefined): number {
+  const s = seconds === undefined || !Number.isFinite(seconds) ? WAIT_DEFAULT_SECONDS : Math.floor(seconds)
+  return Math.min(WAIT_MAX_SECONDS, Math.max(5, s)) * 1000
+}
+
+/** 进度表是进程内的，服务端重启就没了——这句话要把"重启过"这个可能说出来。 */
+const NO_AUTOPILOT = '这部剧没有在跑一键成片（服务端重启过的话进度表也会清空）。'
+  + '用 studio_project_get 看每一集现在到哪了。'
 
 export function installStudioTools(ctx: Context): void {
   const studio = ctx.get('comicStudio') as StudioLike | undefined
@@ -268,9 +305,12 @@ export function installStudioTools(ctx: Context): void {
       episode_id: { type: 'string', required: true, description: '集的 id' },
     },
     output: TEXT_OUTPUT,
-    async execute(args) {
-      const r = await studio.runStart({ episodeId: args.episode_id })
-      return `已开始出片，run_id=${r.runId}。用 studio_run_status 看进度。`
+    async execute(args, exec) {
+      const r = await studio.runStart({ episodeId: args.episode_id }, exec.agent)
+      return `已开始出片，run_id=${r.runId}。\n`
+        + '这一集跑完我会主动把结果送到这个会话里，不用你盯着轮询——'
+        + '先接着聊别的就行。想立刻看一眼进度用 studio_run_status；'
+        + '用户明确说"就在这儿等"再用 studio_run_wait。'
     },
   }))
 
@@ -282,16 +322,30 @@ export function installStudioTools(ctx: Context): void {
     },
     output: TEXT_OUTPUT,
     async execute(args) {
-      const d = await studio.runStatus({ runId: args.run_id })
-      const done = d.shots.filter(s => s.videoUrl !== null).length
-      const img = d.shots.filter(s => s.imageUrl !== null).length
-      const bad = d.shots.filter(s => s.error !== null)
-      return `出片 [${d.run.status}]${d.run.stage === null ? '' : ` 阶段=${d.run.stage}`}\n`
-        + `进度：${d.run.progress}\n`
-        + `分镜：${d.shots.length} 镜，已出图 ${img}，已出视频 ${done}\n`
-        + (bad.length === 0 ? '' : `失败的镜：\n${bad.map(s => `  第${s.idx}镜 shot_id=${s.id}：${s.error}`).join('\n')}\n`)
-        + (d.run.error === null ? '' : `❌ ${d.run.error}\n`)
-        + (d.deliverables.length === 0 ? '还没有交付物。' : `交付物：\n${d.deliverables.map(x => `  ${x.kind}：${x.value}`).join('\n')}`)
+      return studio.runReport(args.run_id)
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'studio_run_wait',
+    description:
+      '**在这儿等着**某一集出片跑完：一直阻塞到它结束（成了/失败了/被停了）才返回，返回时带上完整结果和交付物。'
+      + '注意：出片跑完本来就会主动把结果送进这个会话，所以**默认不要用它**——'
+      + '只有用户明确说「就在这儿等着，别的先别干」时才用。'
+      + '如果它回的是「还没跑完」（等待超时），不用回复用户，直接再调一次接着等。',
+    parameters: {
+      run_id: { type: 'string', required: true, description: '出片任务 id，从 studio_run_start 拿' },
+      timeout_seconds: { type: 'number', description: `这一次最多等多久，默认 ${WAIT_DEFAULT_SECONDS} 秒，最大 ${WAIT_MAX_SECONDS}；到点会先带着当前进度返回` },
+    },
+    output: TEXT_OUTPUT,
+    async execute(args, exec) {
+      const w = await studio.runWait({ runId: args.run_id, timeoutMs: waitMs(args.timeout_seconds) }, exec.signal)
+      if (w.outcome === 'absent') return `盯不到这次出片（run_id=${args.run_id}）——它不是这个进程起的（服务端重启过），或者 id 不对。用 studio_run_status 查一眼。`
+      if (w.outcome === 'timeout') {
+        return `已经盯了 ${humanDuration(w.waitedMs)}，还没跑完：\n${studio.runReport(args.run_id)}\n\n`
+          + '再调一次 studio_run_wait 接着等（不用先回复用户）。'
+      }
+      return `${w.output}\n\n把结果讲给用户听：成片在不在、哪几镜没成、为什么。`
     },
   }))
 
@@ -340,29 +394,67 @@ export function installStudioTools(ctx: Context): void {
       overwrite_script: { type: 'boolean', description: '已有剧本的集是否重写，默认 false（跳过）' },
     },
     output: TEXT_OUTPUT,
-    async execute(args) {
+    async execute(args, exec) {
       const s = await studio.autopilotStart({
         projectId: args.project_id,
         targetCount: args.target_count,
         scope: args.scope,
         overwriteScript: args.overwrite_script ?? false,
-      })
-      return `${autopilotLine(s)}用 studio_autopilot_status 看进度。`
+      }, exec.agent)
+      return `${autopilotLine(s)}`
+        + '全部跑完我会主动把每一集的成果送到这个会话里，不用你反复轮询，也不要让用户回来问进度——'
+        + '直接告诉他「我盯着，写完就汇总给你」，然后接着聊别的。\n'
+        + '想立刻看一眼进度用 studio_autopilot_status；用户明确说"就在这儿等着"再用 studio_autopilot_wait。'
     },
   }))
 
   ctx.tools.register(defineTool({
     name: 'studio_autopilot_status',
-    description: '看一键成片跑到哪了：当前第几集、在写剧本还是在出片、成了几集失败几集。',
+    description:
+      '看一键成片跑到哪了：当前第几集、在写剧本还是在出片、成了几集失败几集。'
+      + '任务已经结束的话，直接给出每一集的成果汇总。'
+      + '这是**查一眼就返回**的，用户问「跑到哪了」用它。'
+      + '（任务跑完会自己把成果送进会话，不需要靠反复调它来轮询。）',
     parameters: {
       project_id: { type: 'string', required: true, description: '剧的 id' },
     },
     output: TEXT_OUTPUT,
     async execute(args) {
       const s = await studio.autopilotStatus({ projectId: args.project_id })
-      if (s === null) return '这部剧没有在跑一键成片。'
+      if (s === null) return NO_AUTOPILOT
+      // 已经落终态的，问的其实是「结果呢」，直接给成果汇总；还在跑的才报进度。
+      if (s.status !== 'running') return studio.autopilotReport(s)
       return autopilotLine(s)
         + s.episodes.map(e => `  第${e.idx}集 ${epLabel(e)}：剧本=${e.script} 出片=${e.media}${e.note === null ? '' : ` ⚠️${e.note}`}`).join('\n')
+        + '\n跑完会自动把成果送进这个会话，不用反复查；用户要求「就在这儿等」才用 studio_autopilot_wait。'
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'studio_autopilot_wait',
+    description:
+      '**在这儿等着**一键成片跑完：一直阻塞到任务结束（全部跑完 / 出错 / 被暂停或停止）才返回，'
+      + '返回时带上每一集的成果汇总（集名、梗概、几镜、有没有出片、哪集没成）。'
+      + '注意：任务跑完本来就会主动把这份汇总送进这个会话，所以**默认不要用它**——'
+      + '只有用户明确说「就在这儿等着，别的先别干」时才用；平时启动完直接告诉用户「写完我告诉你」就行。'
+      + '如果它回的是「还在跑」（等待超时），不用回复用户，直接再调一次接着等。',
+    parameters: {
+      project_id: { type: 'string', required: true, description: '剧的 id' },
+      timeout_seconds: { type: 'number', description: `这一次最多等多久，默认 ${WAIT_DEFAULT_SECONDS} 秒，最大 ${WAIT_MAX_SECONDS}；到点会先带着当前进度返回` },
+    },
+    output: TEXT_OUTPUT,
+    async execute(args, exec) {
+      const w = await studio.autopilotWait(
+        { projectId: args.project_id, timeoutMs: waitMs(args.timeout_seconds) },
+        exec.signal,
+      )
+      if (w.outcome === 'absent') return NO_AUTOPILOT
+      if (w.outcome === 'timeout') {
+        const s = await studio.autopilotStatus({ projectId: args.project_id })
+        return `已经盯了 ${humanDuration(w.waitedMs)}，还在跑：\n${s === null ? '' : autopilotLine(s)}`
+          + '再调一次 studio_autopilot_wait 接着等（不用先回复用户）。'
+      }
+      return `${w.output}\n\n把这份汇总讲给用户听：哪几集写好了、各集讲什么、有没有失败以及为什么。`
     },
   }))
 
@@ -386,9 +478,9 @@ export function installStudioTools(ctx: Context): void {
       project_id: { type: 'string', required: true, description: '剧的 id' },
     },
     output: TEXT_OUTPUT,
-    async execute(args) {
-      const s = await studio.autopilotResume({ projectId: args.project_id })
-      return autopilotLine(s)
+    async execute(args, exec) {
+      const s = await studio.autopilotResume({ projectId: args.project_id }, exec.agent)
+      return `${autopilotLine(s)}跑完同样会主动汇报，不用轮询。`
     },
   }))
 

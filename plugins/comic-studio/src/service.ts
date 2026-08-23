@@ -7,8 +7,11 @@ import { ComicDb } from './db.js'
 import { generateSeriesBible, generateEpisodeScript, type EpisodeGenResult, type SeriesGenResult } from './llm-script.js'
 import { runPipeline } from './pipeline.js'
 import { beginRun, endRun, requestStop, isActive, RunAborted } from './runControl.js'
-import { getAutopilotState, resumeAutopilot, startAutopilot, stopAutopilot, type AutopilotScope, type AutopilotState } from './autopilot.js'
+import { getAutopilotState, resumeAutopilot, startAutopilot, stopAutopilot, whenAutopilotSettled, type AutopilotScope, type AutopilotState } from './autopilot.js'
+import { renderAutopilotReport, renderRunReport } from './report.js'
+import { autopilotKey, runKey, startStudioJob, waitStudioJob, watchStudioJob, type AgentLike, type StudioWaitResult } from './jobs.js'
 import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, ShotRow } from './types.js'
+import { isVideoResolution } from './types.js'
 
 /**
  * Comic-studio (AI 漫剧) platform service.
@@ -128,12 +131,77 @@ export class ComicStudioService extends TypertRemoteService {
    * 后台跑、前端轮询；两个阶段都必须顺序，理由见 autopilot.ts。
    */
   @Remote('autopilotStart')
-  async autopilotStart(request: { projectId: string; targetCount: number; scope: AutopilotScope; overwriteScript: boolean }): Promise<AutopilotState> {
-    return this.withStage(startAutopilot(this.ctx, this.db, request.projectId, {
+  async autopilotStart(
+    request: { projectId: string; targetCount: number; scope: AutopilotScope; overwriteScript: boolean },
+    watcher?: AgentLike,
+  ): Promise<AutopilotState> {
+    const plan = {
       targetCount: Math.max(1, Math.floor(request.targetCount)),
       scope: request.scope,
       overwriteScript: request.overwriteScript,
-    }))
+    }
+    const title = this.db.getProject(request.projectId)?.title ?? '未命名'
+    return this.beginAutopilotJob(
+      request.projectId,
+      `一条龙：《${title}》跑到第 ${plan.targetCount} 集（${plan.scope === 'full' ? '写剧本+出片' : '只写剧本'}）`,
+      () => startAutopilot(this.ctx, this.db, request.projectId, plan),
+      watcher,
+    )
+  }
+
+  /**
+   * 起一趟一条龙，并把它登记成一份后台作业。start 与 resume 的差别只在「怎么起」。
+   *
+   * 起活儿交给注册表：它**同步**调 begin()，所以校验失败（项目不存在 / 没立项 /
+   * 缺 ffmpeg / 已有任务在跑）会原样抛出去，注册表里不留半截作业；也因为是同步的，
+   * state 一定在返回前被赋上。
+   */
+  private beginAutopilotJob(projectId: string, label: string, begin: () => AutopilotState, watcher?: AgentLike): AutopilotState {
+    const key = autopilotKey(projectId)
+    let state!: AutopilotState
+    startStudioJob(this.ctx, key, label, () => {
+      state = begin()
+      return {
+        cancel: () => { stopAutopilot(projectId, 'cancelled') },
+        // 作业的最终产出就是那份成果汇总：任务面板读到的、跑完主动汇报送出去
+        // 的、wait 工具返回的，全都是同一段文字。
+        done: whenAutopilotSettled(projectId)!.then((s) => this.autopilotOutcome(s)),
+      }
+    })
+    // 谁开的口，跑完就告诉谁。界面点起来的没有 watcher，走界面自己的轮询。
+    watchStudioJob(key, watcher)
+    return this.withStage(state)
+  }
+
+  /**
+   * 把一条龙的终态翻译成作业结局。
+   *
+   * 注册表只有 completed / killed / failed 三档，没有「暂停」这个概念——暂停
+   * 在它眼里就是这份活儿结束了（继续会是**新的一份**活儿）。所以 detail 里必须
+   * 把真实去向写清楚，否则面板上一个光秃秃的 killed 看不出是谁停的、停在哪。
+   */
+  private autopilotOutcome(s: AutopilotState): { status: 'completed' | 'failed' | 'killed'; detail: string; output: string } {
+    const counts = `剧本 ${s.scriptDone}/${s.scriptTotal}${s.plan.scope === 'full' ? `，出片 ${s.mediaDone}/${s.mediaTotal}` : ''}${s.failed > 0 ? `，失败 ${s.failed} 集` : ''}`
+    return {
+      status: s.status === 'completed' ? 'completed' : s.status === 'failed' ? 'failed' : 'killed',
+      detail: s.status === 'paused' ? `已暂停（停在第 ${s.currentIdx ?? '?'} 集），${counts}` : s.error ?? counts,
+      output: this.autopilotReport(s),
+    }
+  }
+
+  /** 一条龙的成果汇总（每一集写成了什么）。作业产出与工具返回共用一份。 */
+  autopilotReport(state: AutopilotState): string {
+    const project = this.db.getProject(state.projectId)
+    return renderAutopilotReport(state, {
+      title: project?.title ?? '这部剧',
+      episodes: this.db.listEpisodes(state.projectId).map((e) => ({
+        id: e.id,
+        title: e.title,
+        logline: e.logline,
+        shotCount: this.db.listShots(e.id).length,
+        hasFilm: this.db.listDeliverables(e.id).some((d) => d.kind === 'mp4'),
+      })),
+    })
   }
 
   @Remote('autopilotStatus')
@@ -152,9 +220,36 @@ export class ComicStudioService extends TypertRemoteService {
     return stopAutopilot(request.projectId, 'cancelled')
   }
 
+  /** 继续：新起一趟，所以也是一份新的作业（旧那份早已落终态）。 */
   @Remote('autopilotResume')
-  async autopilotResume(request: { projectId: string }): Promise<AutopilotState> {
-    return this.withStage(resumeAutopilot(this.ctx, this.db, request.projectId))
+  async autopilotResume(request: { projectId: string }, watcher?: AgentLike): Promise<AutopilotState> {
+    const title = this.db.getProject(request.projectId)?.title ?? '未命名'
+    return this.beginAutopilotJob(
+      request.projectId,
+      `一条龙（继续）：《${title}》`,
+      () => resumeAutopilot(this.ctx, this.db, request.projectId),
+      watcher,
+    )
+  }
+
+  /**
+   * 盯着一条龙跑完（阻塞到终态或超时）。
+   *
+   * **刻意没有 @Remote**：这是给宿主内的工具层（studio-tools.ts）用的，浏览器
+   * 那半不需要——界面本来就在轮询，一条挂着几分钟不回的 HTTP 请求对它只有坏处
+   * （代理超时、刷新即断、开两个标签页就是两条）。契约里不出现，网关的严格
+   * 分发就不会放它上线。
+   *
+   * 等的语义（超时、abort、等的时候不动那份活）全部来自 `ctx.jobs.wait()`，
+   * 工场不另造一套，理由见 jobs.ts。
+   */
+  async autopilotWait(request: { projectId: string; timeoutMs: number }, signal?: AbortSignal): Promise<StudioWaitResult> {
+    return waitStudioJob(this.ctx, autopilotKey(request.projectId), request.timeoutMs, signal)
+  }
+
+  /** 盯着某一集的出片跑完。同样不上 RPC、同样走注册表，理由同上。 */
+  async runWait(request: { runId: string; timeoutMs: number }, signal?: AbortSignal): Promise<StudioWaitResult> {
+    return waitStudioJob(this.ctx, runKey(request.runId), request.timeoutMs, signal)
   }
 
   /**
@@ -178,6 +273,38 @@ export class ComicStudioService extends TypertRemoteService {
   async episodeRename(request: { id: string; title: string }): Promise<null> {
     this.db.updateEpisode(request.id, { title: request.title })
     return null
+  }
+
+  /**
+   * 换本集的视频分辨率。
+   *
+   * 为什么是剧集级而不是「点生成时选一次」：成片走 concat + `-c copy` 流拷贝，
+   * 一集里混着两种分辨率的段，拼出来的 mp4 会同时含两种尺寸的帧、容器头只声明
+   * 其中一种（实测）。runResume 续跑和 shotRetry 单段重出都要读到同一个值。
+   *
+   * 因此换档必须连带作废本集已生成的视频段（分镜图保留，图跟分辨率无关）。
+   * 调用方要先把 discardedVideos 摆给用户看——这是一笔要重新花的钱。
+   */
+  @Remote('episodeSetResolution')
+  async episodeSetResolution(request: { episodeId: string; resolution: string }): Promise<{ changed: boolean; discardedVideos: number; resolution: string }> {
+    if (!isVideoResolution(request.resolution)) throw new Error(`不支持的分辨率：${request.resolution}`)
+    const ep = this.db.getEpisode(request.episodeId)
+    if (!ep) throw new Error(`剧集不存在：${request.episodeId}`)
+
+    // 跑到一半不许换档：这个方法会清 video_url，而在飞的流水线正要往同一批
+    // shots 上写回结果——两边撞上会留下一集半新半旧的段，正好是拼坏片的形状。
+    // 流水线自己在开跑时把档位读进了局部变量，所以改库也追不上它。
+    const auto = getAutopilotState(ep.projectId)
+    if (auto !== null && auto.status === 'running') {
+      throw new Error('这部剧正在一条龙生成中。先在剧设定页暂停它，再改分辨率。')
+    }
+    const running = this.db.latestRun(request.episodeId)
+    if (running && running.status === 'running' && isActive(running.id)) {
+      throw new Error('该集正在生成中，先暂停或取消再改分辨率')
+    }
+
+    const r = this.db.setEpisodeResolution(request.episodeId, request.resolution)
+    return { ...r, resolution: request.resolution }
   }
 
   /**
@@ -313,7 +440,7 @@ export class ComicStudioService extends TypertRemoteService {
   }
 
   @Remote('runStart')
-  async runStart(request: { episodeId: string }): Promise<{ runId: string }> {
+  async runStart(request: { episodeId: string }, watcher?: AgentLike): Promise<{ runId: string }> {
     // 一条龙在跑的时候不许再单独生成某一集：编排器随时可能重写这一集的分镜，
     // 两条流水线撞在同一批 shots 上会互相覆盖。UI 那边也锁了，这里是后手。
     const ep0 = this.db.getEpisode(request.episodeId)
@@ -349,21 +476,26 @@ export class ComicStudioService extends TypertRemoteService {
       }
     }
 
-    const jobs = this.ctx.get('jobs') as { attachController(n: string): void; start(s: { kind: string; label: string; run(): { cancel(): void; done: Promise<{ status: string; detail?: string }> } }): string } | undefined
-    jobs?.attachController('comic-studio')
-    if (jobs) {
-      jobs.start({
-        kind: 'comic-studio',
-        label: `生成本集：${episodeLabel(this.db.getEpisode(request.episodeId))}`,
-        run() {
-          // 之前这里是 `cancel() {}`——空实现，导致任务面板和 UI 都停不掉它。
-          return { cancel() { requestStop(run.id, 'cancelled') }, done: finish() }
-        },
-      })
-    } else {
-      void finish()
-    }
+    const key = runKey(run.id)
+    startStudioJob(this.ctx, key, `生成本集：${episodeLabel(this.db.getEpisode(request.episodeId))}`, () => ({
+      // cancel 曾经是空实现，导致任务面板和 UI 都停不掉它——注册表要的是
+      // 「同步、幂等、且最终会让 done 落地」的一手停止。
+      cancel: () => { requestStop(run.id, 'cancelled') },
+      done: finish().then((r) => ({
+        status: r.status === 'completed' ? 'completed' as const : r.status === 'failed' ? 'failed' as const : 'killed' as const,
+        ...r.detail === undefined ? {} : { detail: r.detail },
+        output: this.runReport(run.id),
+      })),
+    }))
+    watchStudioJob(key, watcher)
     return { runId: run.id }
+  }
+
+  /** 一次出片的结果明细。作业产出与工具返回共用一份。 */
+  runReport(runId: string): string {
+    const r = this.db.getRun(runId)
+    if (!r) return `运行记录不存在：${runId}`
+    return renderRunReport({ run: r, shots: this.db.listShots(r.episodeId), deliverables: this.db.listDeliverables(r.episodeId) })
   }
 
   @Remote('runCancel')
@@ -381,8 +513,8 @@ export class ComicStudioService extends TypertRemoteService {
    * 角色和分镜会被跳过——所以不需要断点信息，进度本来就在库里。
    */
   @Remote('runResume')
-  async runResume(request: { episodeId: string }): Promise<{ runId: string }> {
-    return this.runStart({ episodeId: request.episodeId })
+  async runResume(request: { episodeId: string }, watcher?: AgentLike): Promise<{ runId: string }> {
+    return this.runStart({ episodeId: request.episodeId }, watcher)
   }
 
   private stopRun(runId: string, outcome: 'paused' | 'cancelled'): { ok: boolean; note: string } {

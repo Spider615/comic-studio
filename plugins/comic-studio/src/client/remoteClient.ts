@@ -41,6 +41,7 @@ export function makeStudioApi(ctx: any): StudioApi {
     episodeDelete: (request) => call('episodeDelete', request),
     episodeRename: (request) => call('episodeRename', request),
     episodeScriptGenerate: (request) => call('episodeScriptGenerate', request),
+    episodeSetResolution: (request) => call('episodeSetResolution', request),
     episodeStoryboardGet: (request) => call('episodeStoryboardGet', request),
     episodeStoryboardSave: (request) => call('episodeStoryboardSave', request),
     // 生成运行

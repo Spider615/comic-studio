@@ -16,9 +16,23 @@ function run(bin: string, args: string[]): Promise<void> {
   })
 }
 
-/** 单镜烧字幕（drawtext 已验证参数）。fontSize 为 UI 字号（15 基准），内部按 3.5 倍换算像素。 */
+/**
+ * UI 字号 → drawtext 像素字号。
+ *
+ * 那个 3.5 倍是在 **1080 宽**的竖屏素材上调出来的，是个绝对像素值。素材换成
+ * 720 宽以后如果还用同一个值，字幕相对画面就会大 1.5 倍——所以按宽度等比缩放，
+ * 让字幕占画面的比例不随分辨率变化。
+ */
+const SUBTITLE_BASE_WIDTH = 1080
+export function subtitlePixelSize(uiSize: number, videoWidth: number): number {
+  return Math.max(1, uiSize * 3.5 * videoWidth / SUBTITLE_BASE_WIDTH)
+}
+
+/** 单镜烧字幕（drawtext 已验证参数）。字号随素材宽度等比，见 subtitlePixelSize。 */
 export async function burnSubtitle(input: string, output: string, text: string, fontSize: number, color: string): Promise<void> {
-  const vf = `drawtext=fontfile='${FONT}':text='${text.replace(/'/g, '')}':fontsize=${fontSize * 3.5}:fontcolor=${color}:borderw=2:bordercolor=black:x=(w-text_w)/2:y=h*0.85`
+  // 探测失败就按 1080 算——回落到改动前的行为，不因为探测不到而把字幕烧歪。
+  const px = subtitlePixelSize(fontSize, await probeWidth(input) ?? SUBTITLE_BASE_WIDTH)
+  const vf = `drawtext=fontfile='${FONT}':text='${text.replace(/'/g, '')}':fontsize=${px}:fontcolor=${color}:borderw=2:bordercolor=black:x=(w-text_w)/2:y=h*0.85`
   await run(FFMPEG, ['-y', '-i', input, '-vf', vf, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'copy', output])
 }
 
@@ -33,11 +47,14 @@ export async function mixBgm(video: string, bgmMp3: string, output: string): Pro
   await run(FFMPEG, ['-y', '-i', video, '-i', bgmMp3, '-filter_complex', '[1:a]volume=0.3[bg];[0:a][bg]amix=inputs=2:duration=first[a]', '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-shortest', output])
 }
 
-/** 探测本地视频实际时长（秒）；失败返回 null。 */
-export async function probeDuration(file: string): Promise<number | null> {
+/** 跑一次 ffprobe 取单个字段并转数字；进程起不来或输出不是数就返回 null。 */
+function probeNumber(file: string, entries: string, stream: boolean): Promise<number | null> {
   const ffprobe = process.env.COMIC_FFPROBE_BIN ?? '/opt/homebrew/bin/ffprobe'
+  const args = ['-v', 'quiet']
+  if (stream) args.push('-select_streams', 'v:0')
+  args.push('-show_entries', entries, '-of', 'csv=p=0', file)
   return new Promise((resolve) => {
-    const p = spawn(ffprobe, ['-v', 'quiet', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const p = spawn(ffprobe, args, { stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     p.stdout.on('data', (d) => { out += String(d) })
     p.on('error', () => resolve(null))
@@ -46,6 +63,16 @@ export async function probeDuration(file: string): Promise<number | null> {
       resolve(code === 0 && Number.isFinite(v) ? v : null)
     })
   })
+}
+
+/** 探测本地视频实际时长（秒）；失败返回 null。 */
+export async function probeDuration(file: string): Promise<number | null> {
+  return probeNumber(file, 'format=duration', false)
+}
+
+/** 探测视频宽度（像素）；失败返回 null。字幕字号靠它自适应分辨率。 */
+export async function probeWidth(file: string): Promise<number | null> {
+  return probeNumber(file, 'stream=width', true)
 }
 
 export interface RenderInput { localVideoFiles: string[]; subtitles: { text: string; size: number; color: string }[]; bgmMp3Path: string; workDir: string }

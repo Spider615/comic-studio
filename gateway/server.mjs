@@ -157,7 +157,7 @@ function renderLogin({
          <input class="field" type="password" name="password" placeholder="密码"
                 autocomplete="current-password" maxlength="256" required ${email ? 'autofocus' : ''}
                 aria-label="密码">
-         <button class="btn" type="submit">登录</button>
+         <button class="btn" type="submit" data-busy-label="正在登录…">登录</button>
        </form>
        <div class="aside">
          <a class="linkish" href="/auth/login?step=email&intent=login&returnTo=${backQuery}">用验证码登录</a>
@@ -171,7 +171,7 @@ function renderLogin({
          <input type="hidden" name="intent" value="${escapeHtml(intent)}">
          <input class="field" type="email" name="email" placeholder="你的邮箱" value="${value}"
                 autocomplete="email" maxlength="254" required autofocus aria-label="邮箱地址">
-         <button class="btn" type="submit">发送验证码</button>
+         <button class="btn" type="submit" data-busy-label="正在发送…">发送验证码</button>
        </form>
        <div class="aside">
          <a class="linkish" href="/auth/login?returnTo=${backQuery}">用密码登录</a>
@@ -186,7 +186,7 @@ function renderLogin({
          <input class="field code" name="code" inputmode="numeric" pattern="[0-9]*"
                 autocomplete="one-time-code" maxlength="6" required autofocus
                 aria-label="六位验证码" placeholder="------">
-         <button class="btn" type="submit">${intent === 'password' ? '下一步' : '进入梦序'}</button>
+         <button class="btn" type="submit" data-busy-label="正在校验…">${intent === 'password' ? '下一步' : '进入梦序'}</button>
        </form>
        <div class="aside">
          <form method="POST" action="/auth/email/code">
@@ -194,7 +194,7 @@ function renderLogin({
            <input type="hidden" name="intent" value="${escapeHtml(intent)}">
            <input type="hidden" name="email" value="${value}">
            <input type="hidden" name="challenge" value="${escapeHtml(challenge)}">
-           <button class="linkish" type="submit" data-cooldown-ms="${ms(cooldownMs)}">重新发送</button>
+           <button class="linkish" type="submit" data-cooldown-ms="${ms(cooldownMs)}" data-busy-label="发送中…" data-idle-label="重新发送">重新发送</button>
          </form>
          <a class="linkish" href="/auth/login?step=email&intent=${escapeHtml(intent)}&returnTo=${backQuery}">换个邮箱</a>
        </div>
@@ -213,7 +213,7 @@ function renderLogin({
                 aria-label="新密码">
          <input class="field" type="password" name="confirm" placeholder="再输一次"
                 autocomplete="new-password" maxlength="256" required aria-label="确认新密码">
-         <button class="btn" type="submit">保存并进入梦序</button>
+         <button class="btn" type="submit" data-busy-label="正在保存…">保存并进入梦序</button>
        </form>
        <div class="aside">
          <span></span>

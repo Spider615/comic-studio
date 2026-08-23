@@ -47,13 +47,14 @@ const projectRow$schema = z.object({
   updatedAt: z.number(),
 })
 
-/** 剧集 = 第 N 集：没有 stylePrefix（画风归项目）。 */
+/** 剧集 = 第 N 集：没有 stylePrefix（画风归项目），但有自己的视频分辨率档。 */
 const episodeRow$schema = z.object({
   id: z.string(),
   projectId: z.string(),
   idx: z.number(),
   title: z.string(),
   logline: z.string(),
+  videoResolution: z.enum(['720p', '1080p']),
   status: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -170,6 +171,13 @@ const autopilotProjectParameter$schema = z.object({ projectId: z.string() })
 const episodeCreateParameter$schema = z.object({ projectId: z.string(), title: z.string().optional() })
 const episodeDeleteParameter$schema = z.object({ id: z.string() })
 const episodeRenameParameter$schema = z.object({ id: z.string(), title: z.string() })
+const episodeSetResolutionParameter$schema = z.object({ episodeId: z.string(), resolution: z.enum(['720p', '1080p']) })
+const episodeSetResolutionResult$schema = z.object({
+  changed: z.boolean(),
+  /** 换档时被作废、需要重新生成的视频段数——UI 要把它摆给用户看，这是要重花的钱。 */
+  discardedVideos: z.number(),
+  resolution: z.enum(['720p', '1080p']),
+})
 const episodeScriptGenerateParameter$schema = z.object({ episodeId: z.string(), hint: z.string() })
 const episodeStoryboardGetParameter$schema = z.object({ episodeId: z.string() })
 const episodeStoryboardSaveParameter$schema = z.object({
@@ -310,6 +318,7 @@ export const INVOCATIONS = [
   direct('episodeCreate', [jsonParameter('EpisodeCreateRequest', episodeCreateParameter$schema)], strictResult('EpisodeCreateResult', idResult$schema)),
   direct('episodeDelete', [jsonParameter('EpisodeDeleteRequest', episodeDeleteParameter$schema)], strictResult('Void', voidResult$schema)),
   direct('episodeRename', [jsonParameter('EpisodeRenameRequest', episodeRenameParameter$schema)], strictResult('Void', voidResult$schema)),
+  direct('episodeSetResolution', [jsonParameter('EpisodeSetResolutionRequest', episodeSetResolutionParameter$schema)], strictResult('EpisodeSetResolutionResult', episodeSetResolutionResult$schema)),
   direct('episodeScriptGenerate', [jsonParameter('EpisodeScriptGenerateRequest', episodeScriptGenerateParameter$schema)], strictResult('EpisodeScriptGenerateResult', episodeScriptGenerateResult$schema)),
   direct('episodeStoryboardGet', [jsonParameter('EpisodeStoryboardGetRequest', episodeStoryboardGetParameter$schema)], strictResult('EpisodeStoryboardGetResult', episodeStoryboardGetResult$schema)),
   direct('episodeStoryboardSave', [jsonParameter('EpisodeStoryboardSaveRequest', episodeStoryboardSaveParameter$schema)], strictResult('Void', voidResult$schema)),
@@ -350,6 +359,7 @@ export const MODEL = {
         member('episodeCreate', "@Remote('episodeCreate') episodeCreate(request: EpisodeCreateRequest): Promise<EpisodeCreateResult>"),
         member('episodeDelete', "@Remote('episodeDelete') episodeDelete(request: EpisodeDeleteRequest): Promise<null>"),
         member('episodeRename', "@Remote('episodeRename') episodeRename(request: EpisodeRenameRequest): Promise<null>"),
+        member('episodeSetResolution', "@Remote('episodeSetResolution') episodeSetResolution(request: EpisodeSetResolutionRequest): Promise<EpisodeSetResolutionResult>"),
         member('episodeScriptGenerate', "@Remote('episodeScriptGenerate') episodeScriptGenerate(request: EpisodeScriptGenerateRequest): Promise<EpisodeScriptGenerateResult>"),
         member('episodeStoryboardGet', "@Remote('episodeStoryboardGet') episodeStoryboardGet(request: EpisodeStoryboardGetRequest): Promise<EpisodeStoryboardGetResult>"),
         member('episodeStoryboardSave', "@Remote('episodeStoryboardSave') episodeStoryboardSave(request: EpisodeStoryboardSaveRequest): Promise<null>"),
@@ -398,7 +408,9 @@ export const MODEL = {
         type('EpisodeScriptShot', 'export interface EpisodeScriptShot { readonly characters: readonly string[]; readonly imagePrompt: string; readonly motionPrompt: string; readonly duration: number; readonly subtitleText: string }'),
         type('EpisodeSummary', 'export interface EpisodeSummary { readonly id: string; readonly idx: number; readonly title: string; readonly logline: string; readonly status: string; readonly shotCount: number; readonly imageReady: number; readonly hasFilm: boolean }'),
         type('ProjectRow', 'export interface ProjectRow { readonly id: string; readonly title: string; readonly synopsis: string; readonly stylePrefix: string; readonly coverShotId: string | null; readonly status: string; readonly createdAt: number; readonly updatedAt: number }'),
-        type('EpisodeRow', 'export interface EpisodeRow { readonly id: string; readonly projectId: string; readonly idx: number; readonly title: string; readonly logline: string; readonly status: string; readonly createdAt: number; readonly updatedAt: number }'),
+        type('EpisodeRow', "export interface EpisodeRow { readonly id: string; readonly projectId: string; readonly idx: number; readonly title: string; readonly logline: string; readonly videoResolution: '720p' | '1080p'; readonly status: string; readonly createdAt: number; readonly updatedAt: number }"),
+        type('EpisodeSetResolutionRequest', "export interface EpisodeSetResolutionRequest { readonly episodeId: string; readonly resolution: '720p' | '1080p' }"),
+        type('EpisodeSetResolutionResult', "export interface EpisodeSetResolutionResult { readonly changed: boolean; readonly discardedVideos: number; readonly resolution: '720p' | '1080p' }"),
         type('CharacterRow', 'export interface CharacterRow { readonly id: string; readonly projectId: string; readonly name: string; readonly appearance: string; readonly refUrl: string | null; readonly archiveUrl: string | null; readonly status: string; readonly error: string | null }'),
         type('ShotRow', 'export interface ShotRow { readonly id: string; readonly episodeId: string; readonly idx: number; readonly characters: readonly string[]; readonly imagePrompt: string; readonly motionPrompt: string; readonly duration: number; readonly subtitleText: string; readonly subtitleSize: number; readonly subtitleColor: string; readonly imageUrl: string | null; readonly videoUrl: string | null; readonly videoActualDuration: number | null; readonly status: string; readonly error: string | null; readonly retryCount: number; readonly seed: string | null }'),
         type('RunRow', 'export interface RunRow { readonly id: string; readonly episodeId: string; readonly stage: string | null; readonly status: string; readonly progress: string; readonly error: string | null; readonly startedAt: number; readonly finishedAt: number | null }'),

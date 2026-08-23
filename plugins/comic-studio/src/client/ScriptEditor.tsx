@@ -20,6 +20,7 @@ import {
   IconRightUpOutline14,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Card, Field } from './ui.js'
+import { Skeleton, Spinner, Img } from './Loading.js'
 import { GlyphEye } from './icons.js'
 import { MIN_SHOTS, type ScriptDraft } from './scriptDraft.js'
 
@@ -38,6 +39,10 @@ export interface ScriptEditorProps {
    */
   liveById: Map<string, { status?: string; error?: string | null; imageUrl?: string | null; videoUrl?: string | null }>
   disabled: boolean
+  /** 正在写这一集的剧本（1~2 分钟）。 */
+  generating: boolean
+  /** 本集正在出图/出片：逐镜的进度要在每一行上看得见。 */
+  running: boolean
   /** 跳到剧设定页去改班底 / 风格词。 */
   onOpenSeries(): void
   /** 点缩略图看大图，并能左右翻看整集。 */
@@ -46,7 +51,7 @@ export interface ScriptEditorProps {
   requestRemoveShot(index: number): void
 }
 
-export function ScriptEditor({ draft, cast, stylePrefix, liveById, disabled, onOpenSeries, onViewShot, requestRemoveShot }: ScriptEditorProps) {
+export function ScriptEditor({ draft, cast, stylePrefix, liveById, disabled, generating, running, onOpenSeries, onViewShot, requestRemoveShot }: ScriptEditorProps) {
   const [open, setOpen] = React.useState<Record<number, boolean>>({})
   const allOpen = draft.shots.length > 0 && draft.shots.every((_, i) => open[i] === true)
 
@@ -81,7 +86,7 @@ export function ScriptEditor({ draft, cast, stylePrefix, liveById, disabled, onO
                 ? <span className="cs-card-note">还没有班底</span>
                 : cast.map((c) => (
                   <span className="cs-chip" data-static="true" key={c.id ?? c.name}>
-                    {c.refUrl != null && c.refUrl !== '' && <img className="cs-chip-face" src={c.refUrl} alt="" />}
+                    {c.refUrl != null && c.refUrl !== '' && <Img className="cs-chip-face" src={c.refUrl} alt="" />}
                     {c.name}
                   </span>
                 ))}
@@ -113,9 +118,14 @@ export function ScriptEditor({ draft, cast, stylePrefix, liveById, disabled, onO
         }
       >
         {draft.shots.length === 0 ? (
-          <div className="cs-card-note">这一集还没有分镜。在上面写一句「这集想演什么」生成，或手动加一镜。</div>
+          // 写一集要 1~2 分钟。这期间原来一直挂着「这一集还没有分镜…点这里
+          // 生成」——用户刚点完生成，界面却在劝他去生成，最自然的反应是再点
+          // 一次。骨架屏在这儿是必需品，不是修饰。
+          generating
+            ? <Skeleton shape="row" rows={4} label="正在写本集分镜" />
+            : <div className="cs-card-note">这一集还没有分镜。在上面写一句「这集想演什么」生成，或手动加一镜。</div>
         ) : (
-          <div className="cs-shots">
+          <div className="cs-shots" aria-busy={running}>
             {draft.shots.map((s, i) => (
               <ShotCard
                 key={s.id ?? `new-${i}`}
@@ -126,6 +136,7 @@ export function ScriptEditor({ draft, cast, stylePrefix, liveById, disabled, onO
                 draft={draft}
                 disabled={disabled}
                 open={open[i] === true}
+                running={running}
                 onToggle={() => setOpen((o) => ({ ...o, [i]: !(o[i] === true) }))}
                 onView={onViewShot}
                 onRemove={() => requestRemoveShot(i)}
@@ -172,7 +183,7 @@ function shotStatusLabel(status: string, hasImage: boolean): string {
   return SHOT_LABEL[status] ?? status
 }
 
-function ShotCard({ index, shot, live, cast, draft, disabled, open, onToggle, onView, onRemove }: {
+function ShotCard({ index, shot, live, cast, draft, disabled, open, running, onToggle, onView, onRemove }: {
   index: number
   shot: import('./scriptDraft.js').DraftShot
   live: { status?: string; error?: string | null; imageUrl?: string | null; videoUrl?: string | null }
@@ -180,6 +191,7 @@ function ShotCard({ index, shot, live, cast, draft, disabled, open, onToggle, on
   draft: ScriptDraft
   disabled: boolean
   open: boolean
+  running: boolean
   onToggle(): void
   onView(idx: number, fallbackSrc?: string): void
   onRemove(): void
@@ -205,13 +217,19 @@ function ShotCard({ index, shot, live, cast, draft, disabled, open, onToggle, on
           // stopPropagation：点图是"看大图"，不该顺带把这一镜折叠/展开。
           <button type="button" className="cs-shot-thumb-btn" title={`看大图：镜 ${index + 1}`}
             onClick={(e) => { e.stopPropagation(); onView(index + 1, imageUrl) }}>
-            <img className="cs-shot-thumb" src={imageUrl} alt="" />
+            <Img className="cs-shot-thumb" src={imageUrl} alt="" />
             <span className="cs-eye"><GlyphEye size={11} /></span>
           </button>
         ) : null}
         <span className="cs-shot-line" data-empty={(shot.subtitleText ?? '') === ''}>
           {shot.subtitleText !== '' ? shot.subtitleText : (shot.imagePrompt !== '' ? shot.imagePrompt : '（空镜，点开填写）')}
         </span>
+        {/* 出图/出片进行中，还没轮到的镜原来什么都不显示——整列看下来就是
+            "有的行有标签、有的行空着"，看不出是在排队还是被漏了。运行期间
+            把 pending 显式画成"排队中"，正在做的那一镜转圈。 */}
+        {running && (status === '' || status === 'pending') && (
+          <span className="cs-tag" data-tone="run"><Spinner size={12} />排队中</span>
+        )}
         {status !== '' && status !== 'pending' && (
           // 失败原因可能是一整段（方舟风控拒绝那类），标题行只放"失败"两个字，
           // 全文进 title 与展开后的错误条，否则整行会被一条报错撑爆。

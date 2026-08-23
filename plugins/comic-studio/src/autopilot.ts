@@ -95,6 +95,20 @@ export function getAutopilotState(projectId: string): AutopilotState | null {
   return states.get(projectId) ?? null
 }
 
+/**
+ * projectId → 这一趟跑完的 promise（永远 resolve，不 reject——落终态本身就是
+ * 结果，失败也是）。作业注册表的 `done` 钩子要的就是它：有了它，「一条龙跑完
+ * 了」这件事才有一个可以被 await 的时刻，而不是只能轮询进度表。
+ *
+ * 「继续」会覆盖这一项：resume 是新起一趟，旧的那份已经 resolve 过了。
+ */
+const settlements = new Map<string, Promise<AutopilotState>>()
+
+/** 等这部剧当前这一趟跑完。没有在跑（或进程重启过）时返回 null。 */
+export function whenAutopilotSettled(projectId: string): Promise<AutopilotState> | null {
+  return settlements.get(projectId) ?? null
+}
+
 /** 暂停/取消：编排器和它当前的子任务都要停。 */
 export function stopAutopilot(projectId: string, outcome: 'paused' | 'cancelled'): { ok: boolean; note: string } {
   const s = states.get(projectId)
@@ -195,7 +209,7 @@ export function startAutopilot(ctx: Context, db: ComicDb, projectId: string, pla
   const h = beginRun(handleId(projectId))
   const at = (idx: number) => state.episodes.find((e) => e.idx === idx)!
 
-  void (async () => {
+  const settled = (async () => {
     try {
       // ── 阶段一：逐集写剧本（遇错即停）──────────────────────────
       state.phase = 'script'
@@ -319,7 +333,9 @@ export function startAutopilot(ctx: Context, db: ComicDb, projectId: string, pla
       state.finishedAt = Date.now()
       endRun(handleId(projectId))
     }
+    return state
   })()
+  settlements.set(projectId, settled)
 
   return state
 }

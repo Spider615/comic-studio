@@ -72,12 +72,12 @@ test('v1 → v2：剧名/主线/风格词提到项目，班底跨集合并且保
     assert.equal(db.listEpisodes('p1').length, 2)
     assert.equal(db.listCharacters(db.getEpisode('e2')!.projectId).length, 2)
 
-    // 迁移版本落到 2，且再开一次不重复迁移
-    assert.equal((db.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v, 2)
+    // 迁移版本落到最新，且再开一次不重复迁移
+    assert.equal((db.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v, 3)
     db.db.close()
     const again = new ComicDb(path)
     assert.equal(again.listCharacters('p1').length, 2)
-    assert.equal((again.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }).c, 2)
+    assert.equal((again.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }).c, 3)
     again.db.close()
   } finally {
     rmSync(dir, { recursive: true, force: true })

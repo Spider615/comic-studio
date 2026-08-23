@@ -88,7 +88,7 @@ if (rows.has("agent-presets")) composedOverlays.push({
 | **整个关掉 preset 名册**（没有名册就没有东西可选，任何会话都拿不到 shell 和文件工具） | `deploy/profile.cordis.patch.yml` §1 |
 | 能力在宿主层重建：persona、`ask_user_question`、上下文压缩 | 同上 §2–4 |
 | **全局工具白名单**（不依赖任何 preset，名单外一律拒绝执行） | `plugins/chat-lockdown/` |
-| 手脚接在**工场**上：17 个 `studio_*` 工具，全部按 id 寻址、不收路径 | `plugins/comic-studio/src/studio-tools.ts` |
+| 手脚接在**工场**上：19 个 `studio_*` 工具，全部按 id 寻址、不收路径 | `plugins/comic-studio/src/studio-tools.ts` |
 | 工作区选择器钉死在 `native` 后端（`browse` 后端有 `list(path)`，是远程列目录） | §7 |
 | 关掉 `@` 文件引用（它会给浏览器一份宿主文件名索引） | §8 |
 | 不让本机路径写进 system prompt | §5 + `chat-lockdown` 的 `suppressRuntimeContext()` |
@@ -169,7 +169,7 @@ npx dsh web --help                           # web app 的帮助（跟上面不�
 
 | 插件 | 说明 |
 |---|---|
-| `plugins/comic-studio/` | **短剧工场**（TS + 客户端 UI）：项目=一部剧、剧集=第 N 集的两级工作台，写剧本 / 出图 / 出片 / 拼成片，含「一键成片」编排器。另注册 17 个 `studio_*` 工具给对话模式指挥 |
+| `plugins/comic-studio/` | **短剧工场**（TS + 客户端 UI）：项目=一部剧、剧集=第 N 集的两级工作台，写剧本 / 出图 / 出片 / 拼成片，含「一键成片」编排器。另注册 19 个 `studio_*` 工具给对话模式指挥；后台任务挂在官方作业注册表 `ctx.jobs` 上，跑完主动把成果汇总送回发起它的会话 |
 | `plugins/chat-lockdown/` | **能力闸门**（JS）：宿主层的全局工具白名单，名单外一律拒绝执行。见上文「对话模式的能力边界」 |
 | `plugins/ark/` | 火山方舟生成能力（TS）：文生图 + 图生视频，工场通过 `ctx.get('ark')` 用它的**服务** |
 | `plugins/jcaigc/` | **剪映路线**（TS）：接简创AIGC 草稿 API。可人工精修，但要 Windows 渲染机且全局串行。见 [README](plugins/jcaigc/README.md) |

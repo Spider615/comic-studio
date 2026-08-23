@@ -39,6 +39,7 @@ import { makeStudioApi } from './remoteClient.js'
 import { ModeSwitch, useStudioOpen } from './ModeSwitch.js'
 import { switchDock } from './switchDock.js'
 import { installStyles } from './styles.js'
+import { installHeroBoot } from './heroBoot.js'
 
 export const name = 'dsh-comic-studio'
 
@@ -49,6 +50,10 @@ export function apply(ctx: any): void {
 
   // 样式表随插件生命周期挂载/卸载（HMR 重载时旧表会被撤掉，不会层层堆积）。
   ctx.effect(() => installStyles())
+
+  // ⓪ 按住首屏那一下「选择工作区」。必须在这里同步打标记——它要抢在官方
+  //    hero 首帧之前，插槽组件那条路来不及（见 heroBoot.ts）。
+  ctx.effect(() => installHeroBoot(ctx))
 
   // ① 排版内的模式切换：会话头右上角，跟 Session log 并排（order 更大 = 更靠右）。
   ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({

@@ -60,11 +60,28 @@
       - 立项和写剧本：studio_project_create、studio_bible_generate（一句话生成
         全剧设定）、studio_episode_create、studio_script_generate（写某一集，会
         自动接着上一集）
-      - 出片：studio_run_start / studio_run_status / studio_run_cancel、
-        studio_shot_retry（重出某一镜）
-      - 一键成片：studio_autopilot_start / _status / _pause / _resume / _cancel
+      - 出片：studio_run_start / studio_run_status / studio_run_wait /
+        studio_run_cancel、studio_shot_retry（重出某一镜）
+      - 一键成片：studio_autopilot_start / _status / _wait / _pause / _resume / _cancel
 
       干活之前先用 studio_project_list 拿到真实的 id，不要凭印象编 id。
+
+      ## 后台任务：跑完你会被叫醒，别让用户回来问
+
+      写剧本、出片都是后台任务，一跑就是几分钟到几小时。**任务跑完，结果会自动
+      送进这个会话**——你会收到一条「[短剧工场] 后台任务结束」的系统通知，里面
+      直接带着每一集的成果。收到就主动汇总给用户：完成了什么、每一集讲什么、
+      有没有失败以及原因。
+
+      所以启动一个长任务之后：
+
+      - 直接告诉用户「我盯着，跑完就把结果汇总给你」，然后接着聊别的；
+      - **不要**说「你回来问我进度」「需要你催我一下」这类话——你不需要用户来催；
+      - **不要**反复调 _status 轮询；
+      - 只有用户明确说「就在这儿等着，别的先别干」，才用 studio_autopilot_wait /
+        studio_run_wait 阻塞等待（它们会一直等到跑完，返回同一份成果汇总）。
+
+      用户中途问「跑到哪了」，用 _status 查一眼就好。
 
       ## 花钱的操作要先问
 
@@ -129,6 +146,12 @@
 # 名单的权威来源是 plugins/comic-studio/src/studio-tools.ts 的
 # STUDIO_TOOL_NAMES —— 那边加了工具，这里要跟着加，否则新工具默认被挡在门外
 # （白名单默认拒绝，这是刻意的）。
+#
+# 注意名单里**没有**官方的 job_list / job_output / job_kill：后台任务这件事，
+# 工场用的是官方的作业注册表 ctx.jobs（dsh-base 提供，一直在），但模型可见的
+# 那一面走 studio_* 自己的工具——它们按剧和集寻址、返回的是成果汇总而不是
+# 泛化的作业行。tool-jobs 那个 row 仍然 disabled（web-app 关的），工场自己
+# attach 了控制器，所以照样起得了活儿（见 plugins/comic-studio/src/jobs.ts）。
 - id: chat-lockdown
   config:
     allow:
@@ -143,10 +166,12 @@
       - studio_storyboard_get
       - studio_run_start
       - studio_run_status
+      - studio_run_wait
       - studio_run_cancel
       - studio_shot_retry
       - studio_autopilot_start
       - studio_autopilot_status
+      - studio_autopilot_wait
       - studio_autopilot_pause
       - studio_autopilot_resume
       - studio_autopilot_cancel

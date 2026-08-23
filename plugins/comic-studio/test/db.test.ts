@@ -155,7 +155,7 @@ test('迁移幂等：同一文件路径重复打开不重复建表', () => {
     const b = new ComicDb(path)
     assert.equal(b.listProjects().length, 1)
     const row = b.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }
-    assert.equal(row.c, 2)   // v1 + v2
+    assert.equal(row.c, 3)   // v1 + v2 + v3
     b.db.close()
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -264,4 +264,84 @@ test('syncCharacters 按名字对齐班底：改名/改 appearance/删除/新增
   const kept = db.listCharacters(p.id)
   assert.deepEqual(kept.map((c) => c.name), ['甲2'])
   assert.equal(kept[0]!.refUrl, 'http://x')
+})
+
+/** 造一集带 n 个分镜的剧集，用于分辨率相关的用例。 */
+function seedEpisodeWithShots(db: ComicDb, n: number) {
+  const p = db.createProject('剧')
+  const ep = db.createEpisode(p.id, 1, '第1集')
+  db.saveEpisodeScript(ep.id, {
+    title: '第1集', logline: '梗概',
+    shots: Array.from({ length: n }, (_, i) => ({
+      characters: [], imagePrompt: `p${i + 1}`, motionPrompt: `m${i + 1}`, duration: 6, subtitleText: `台词${i + 1}`,
+    })),
+  })
+  return { p, ep }
+}
+
+test('新建剧集默认 720p', () => {
+  const db = new ComicDb(':memory:')
+  const p = db.createProject('剧')
+  const ep = db.createEpisode(p.id, 1, '第1集')
+  assert.equal(ep.videoResolution, '720p')
+  assert.equal(db.getEpisode(ep.id)!.videoResolution, '720p')
+})
+
+test('换分辨率：作废已出的视频段、保留分镜图；同档则一个字不动', () => {
+  const db = new ComicDb(':memory:')
+  const { ep } = seedEpisodeWithShots(db, 3)
+  const shots = db.listShots(ep.id)
+  // 1、2 号出过视频，3 号只出了图
+  db.updateShot(shots[0]!.id, { imageUrl: 'http://img/1', videoUrl: 'http://vid/1', videoActualDuration: 6, seed: '42', status: 'video_ready' })
+  db.updateShot(shots[1]!.id, { imageUrl: 'http://img/2', videoUrl: 'http://vid/2', videoActualDuration: 6, seed: '43', status: 'video_ready' })
+  db.updateShot(shots[2]!.id, { imageUrl: 'http://img/3', status: 'image_ready' })
+
+  // 换档 → 两段视频作废，图一张不丢
+  const r = db.setEpisodeResolution(ep.id, '1080p')
+  assert.equal(r.changed, true)
+  assert.equal(r.discardedVideos, 2)
+  assert.equal(db.getEpisode(ep.id)!.videoResolution, '1080p')
+  const after = db.listShots(ep.id)
+  assert.deepEqual(after.map((s) => s.videoUrl), [null, null, null])
+  assert.deepEqual(after.map((s) => s.imageUrl), ['http://img/1', 'http://img/2', 'http://img/3'])
+  // 作废的段退回 image_ready（图还在），流水线才会把它当"待出视频"重跑
+  assert.deepEqual(after.map((s) => s.status), ['image_ready', 'image_ready', 'image_ready'])
+  assert.deepEqual(after.map((s) => s.videoActualDuration), [null, null, null])
+  assert.deepEqual(after.map((s) => s.seed), [null, null, null])
+
+  // 同档重复设置：不作废、不报数，避免手滑点回原值白烧一次钱
+  const again = db.setEpisodeResolution(ep.id, '1080p')
+  assert.equal(again.changed, false)
+  assert.equal(again.discardedVideos, 0)
+})
+
+test('没出过图的段换档后退回 pending，不会假装有图', () => {
+  const db = new ComicDb(':memory:')
+  const { ep } = seedEpisodeWithShots(db, 2)
+  const shots = db.listShots(ep.id)
+  // 一个反常但可能的状态：有视频没图（图 URL 过期被清过）
+  db.updateShot(shots[0]!.id, { imageUrl: null, videoUrl: 'http://vid/1', status: 'video_ready' })
+  db.setEpisodeResolution(ep.id, '1080p')
+  assert.equal(db.listShots(ep.id)[0]!.status, 'pending')
+})
+
+test('分辨率脏值原地拒绝，不流到方舟请求里', () => {
+  const db = new ComicDb(':memory:')
+  const p = db.createProject('剧')
+  const ep = db.createEpisode(p.id, 1, '第1集')
+  assert.throws(() => db.setEpisodeResolution(ep.id, '4K' as never), /不支持的分辨率/)
+  assert.equal(db.getEpisode(ep.id)!.videoResolution, '720p')
+})
+
+test('换分辨率不动 updatedAt：草稿按它播种，一 bump 就丢用户未保存的编辑', () => {
+  const db = new ComicDb(':memory:')
+  const { ep } = seedEpisodeWithShots(db, 2)
+  // 钉一个绝不可能等于 Date.now() 的旧值，免得同毫秒里假通过
+  db.db.prepare('UPDATE episodes SET updated_at = ? WHERE id = ?').run(1000, ep.id)
+  db.setEpisodeResolution(ep.id, '1080p')
+  assert.equal(db.getEpisode(ep.id)!.updatedAt, 1000)
+  assert.equal(db.getEpisode(ep.id)!.videoResolution, '1080p')
+  // 对照：改标题是剧本内容变更，它**应该**推进 updatedAt
+  db.updateEpisode(ep.id, { title: '改名' })
+  assert.ok(db.getEpisode(ep.id)!.updatedAt > 1000)
 })

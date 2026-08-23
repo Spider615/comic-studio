@@ -10,6 +10,7 @@
  */
 import * as React from 'react'
 import { Modal, IconChevronLeftOutline14, IconChevronRightOutline14 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Spinner, type AsyncState } from './Loading.js'
 
 export interface ViewerItem {
   kind: 'image' | 'video'
@@ -33,6 +34,12 @@ export function MediaViewer({ request, onClose, onIndex }: {
   const total = request?.items.length ?? 0
   const index = request?.index ?? 0
   const item = request?.items[index]
+
+  // 大图/成片是原图原片，不是刚才点的那张缩略图。慢网或本机 media 路由取
+  // 文件时，弹窗里原来是一片空——没有转圈，也没有"取不到"，只有一个塌下去
+  // 的框。这一位就是把那段时间说出来。
+  const [media, setMedia] = React.useState<AsyncState>('loading')
+  React.useEffect(() => { setMedia('loading') }, [item?.src])
 
   // 左右键翻页。Modal 自己处理 Esc，这里只管方向键。
   React.useEffect(() => {
@@ -69,10 +76,21 @@ export function MediaViewer({ request, onClose, onIndex }: {
       ) : undefined}
     >
       <div className="cs-viewer">
-        {item.kind === 'video'
-          // key 让换一段时重建 <video>，否则 src 变了还会接着放上一段
-          ? <video key={item.src} src={item.src} controls autoPlay preload="metadata" />
-          : <img key={item.src} src={item.src} alt={item.title} />}
+        <div className="cs-viewer-stage">
+          {item.kind === 'video'
+            // key 让换一段时重建 <video>，否则 src 变了还会接着放上一段
+            ? <video key={item.src} src={item.src} controls autoPlay preload="metadata"
+              onLoadedMetadata={() => setMedia('ready')} onError={() => setMedia('error')} />
+            : <img key={item.src} src={item.src} alt={item.title}
+              onLoad={() => setMedia('ready')} onError={() => setMedia('error')} />}
+          {media !== 'ready' && (
+            <div className="cs-viewer-busy" role="status">
+              {media === 'loading'
+                ? <><Spinner size={20} />{item.kind === 'video' ? '正在载入这一段…' : '正在载入大图…'}</>
+                : <>{item.kind === 'video' ? '这一段取不到了' : '这张图取不到了'}</>}
+            </div>
+          )}
+        </div>
         {item.caption !== undefined && item.caption !== '' && (
           <div className="cs-viewer-caption">{item.caption}</div>
         )}

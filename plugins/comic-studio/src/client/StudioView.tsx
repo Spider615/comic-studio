@@ -27,6 +27,7 @@ import { ProjectRail } from './ProjectRail.js'
 import { ScriptEditor } from './ScriptEditor.js'
 import { SeriesView, type EpisodeSummary } from './SeriesView.js'
 import { PreviewPane } from './PreviewPane.js'
+import { Skeleton, Spinner, LoadError, type AsyncState } from './Loading.js'
 import { ModeSwitch } from './ModeSwitch.js'
 import { GlyphClapper, GlyphMengxu } from './icons.js'
 import { AutopilotDialog, type AutopilotPlan } from './AutopilotDialog.js'
@@ -55,6 +56,7 @@ export interface StudioApi {
   episodeDelete(request: { id: string }): Promise<null>
   episodeRename(request: { id: string; title: string }): Promise<null>
   episodeScriptGenerate(request: { episodeId: string; hint: string }): Promise<{ ok: true; script: any; bibleCreated?: boolean } | { ok: false; error: string }>
+  episodeSetResolution(request: { episodeId: string; resolution: '720p' | '1080p' }): Promise<{ changed: boolean; discardedVideos: number; resolution: string }>
   episodeStoryboardGet(request: { episodeId: string }): Promise<{ project: any; episode: any; script: any; shots: any[]; characters: any[]; latestRun: any | null }>
   episodeStoryboardSave(request: { episodeId: string; episode: { title: string; logline: string }; shots: any[] }): Promise<null>
   runCancel(request: { runId: string }): Promise<{ ok: boolean; note: string }>
@@ -69,6 +71,15 @@ const ASIDE_WIDTH = '352px'
 
 export function StudioView({ api }: { api: StudioApi }) {
   const [projects, setProjects] = React.useState<any[]>([])
+  // 三态而不是布尔量：projects 为 [] 有三种完全不同的含义——还在等、真的
+  // 一部剧都没有、要不到了。原来三者共用同一个空数组，于是首屏和断网都会
+  // 渲染成「还没有剧目」，用户当真去点＋建一部，凭空多出一堆空项目。
+  const [projectsState, setProjectsState] = React.useState<AsyncState>('loading')
+  const [seriesState, setSeriesState] = React.useState<AsyncState>('loading')
+  const [storyState, setStoryState] = React.useState<AsyncState>('loading')
+  // 新建剧集串了三发请求（建集 → 刷列表 → 刷剧设定），期间按钮必须锁住，
+  // 否则连点几下就真的连建好几集。
+  const [addBusy, setAddBusy] = React.useState(false)
   const [projectId, setProjectId] = React.useState<string | null>(null)
   const [episodeId, setEpisodeId] = React.useState<string | null>(null)
   const [sentence, setSentence] = React.useState('')
@@ -93,10 +104,16 @@ export function StudioView({ api }: { api: StudioApi }) {
   const draft = useScriptDraft(story)
 
   const refreshProjects = React.useCallback(async () => {
-    try { setProjects(await api.projectList()) }
-    catch (e) { notify('项目列表加载失败：' + String(e), true) }
+    try { setProjects(await api.projectList()); setProjectsState('ready') }
+    catch (e) { setProjectsState('error'); notify('项目列表加载失败：' + String(e), true) }
   }, [api, notify])
   React.useEffect(() => { void refreshProjects() }, [refreshProjects])
+  // 重试按钮专用：refreshProjects 刻意**不**翻 loading（后台每刷一次列表就
+  // 闪一屏骨架会很吵），但用户手点重试时必须当场看到东西在动。
+  const retryProjects = React.useCallback(() => {
+    setProjectsState('loading')
+    void refreshProjects()
+  }, [refreshProjects])
 
   const [env, setEnv] = React.useState<{ arkKey: boolean; ffmpeg: boolean } | null>(null)
   React.useEffect(() => {
@@ -107,21 +124,34 @@ export function StudioView({ api }: { api: StudioApi }) {
   const seriesSeq = React.useRef(0)
   const loadSeries = React.useCallback(async (pid: string) => {
     const seq = ++seriesSeq.current
+    setSeriesState('loading')
     try {
       const data = await api.projectGet({ id: pid })
       if (seq !== seriesSeq.current) return
       setSeries(data)
-    } catch (e) { notify('剧设定加载失败：' + String(e), true) }
+      setSeriesState('ready')
+    } catch (e) {
+      if (seq !== seriesSeq.current) return
+      // 失败必须留在界面上。只弹一条几秒后自己消失的 toast，用户错过就再也
+      // 看不到，而中栏的骨架屏会一直转下去——那是「永远在加载」，不是「失败」。
+      setSeriesState('error')
+      notify('剧设定加载失败：' + String(e), true)
+    }
   }, [api, notify])
 
   // 切到某部剧时先问一次一条龙状态：上次可能还在后台跑（服务端任务不随
   // 页面走），不问的话界面会以为什么都没发生，还允许再点一次。
+  // 这一问在途时 auto 还是 null，底栏据此显示「一键成片」可点——可后台其实
+  // 正跑着。那一小段窗口足够用户再点一次，于是同一部剧起两条流水线。所以
+  // 单独记一位「还没问到」，问出结果之前按钮先锁上。
+  const [autoState, setAutoState] = React.useState<AsyncState>('loading')
   React.useEffect(() => {
-    if (projectId === null) { setAuto(null); return }
+    if (projectId === null) { setAuto(null); setAutoState('ready'); return }
     let alive = true
+    setAutoState('loading')
     void api.autopilotStatus({ projectId })
-      .then((st) => { if (alive) setAuto(st) })
-      .catch(() => { if (alive) setAuto(null) })
+      .then((st) => { if (alive) { setAuto(st); setAutoState('ready') } })
+      .catch(() => { if (alive) { setAuto(null); setAutoState('ready') } })
     return () => { alive = false }
   }, [api, projectId])
 
@@ -167,9 +197,26 @@ export function StudioView({ api }: { api: StudioApi }) {
   const loadSeq = React.useRef(0)
   const loadEpisode = React.useCallback(async (epId: string, keepRun = false) => {
     const seq = ++loadSeq.current
-    const data = await api.episodeStoryboardGet({ episodeId: epId })
+    // keepRun 的调用点都是「就地刷新当前这一集」（存完盘、重试完一镜、run 跑到
+    // 终态），不是切集。这时候翻成 loading 会让右栏整栏闪一下骨架——用户点的
+    // 是「重出这张图」，结果满栏画面消失又回来，比不给反馈还吓人。
+    if (!keepRun) setStoryState('loading')
+    let data: any
+    try {
+      data = await api.episodeStoryboardGet({ episodeId: epId })
+    } catch (e) {
+      if (seq !== loadSeq.current) return
+      // 没有这个 catch，一次失败会让中栏永久停在骨架屏上：storyReady 永远
+      // 为 false，骨架就永远转，而用户连"出了什么事"都不知道。
+      // 就地刷新失败则保留屏幕上已有的那一集（数据还是好的，只是没刷新成），
+      // 一条 toast 足够；把整页换成错误卡反而丢掉了用户正在看的东西。
+      if (!keepRun) setStoryState('error')
+      notify('本集分镜加载失败：' + String(e), true)
+      return
+    }
     if (seq !== loadSeq.current) return   // 已有更新的加载，丢弃过期响应
     setStory(data)
+    setStoryState('ready')
     if (keepRun) return
     const latest = data.latestRun
     if (!latest) { setRun(null); return }
@@ -184,7 +231,7 @@ export function StudioView({ api }: { api: StudioApi }) {
         setRun({ id: latest.id, status: s.run.status, data: s })
       })
       .catch(() => { /* 补充信息而已，失败就维持没有 data 的状态 */ })
-  }, [api])
+  }, [api, notify])
 
   // 运行中每 2s 轮询。轮询不能因为一次网络抖动就永久停摆：早期实现是 catch
   // 里直接 clearInterval，于是服务端重启（或任何瞬时错误）会让界面永远卡在
@@ -251,11 +298,30 @@ export function StudioView({ api }: { api: StudioApi }) {
 
   const liveById = React.useMemo(() => {
     const m = new Map<string, any>()
-    for (const s of (storyReady ? story.shots : []) as any[]) {
-      m.set(s.id, { status: s.status, error: s.error, imageUrl: s.imageUrl, videoUrl: s.videoUrl })
+    const put = (s: any) => m.set(s.id, { status: s.status, error: s.error, imageUrl: s.imageUrl, videoUrl: s.videoUrl })
+    for (const s of (storyReady ? story.shots : []) as any[]) put(s)
+    // 运行中要让 runStatus 的快照盖住 story——跟右栏 PreviewPane 是同一个道理
+    // （见 PreviewPane.tsx 顶部注释）：轮询每 2 秒回一次最新 shots，但它只
+    // setRun({data})，**不**刷新 story（只有终态才 loadEpisode）。漏掉这一步，
+    // 右栏缩略图都逐张出来了，左栏这 12 行还全写着「排队中」。
+    if (run?.status === 'running') for (const s of (run?.data?.shots ?? []) as any[]) put(s)
+    return m
+  }, [storyReady, story, run])
+  /**
+   * 班底的**生成态**（定妆图出没出、失败原因），按角色名索引。
+   *
+   * 跟 liveById 是同一个道理：不能塞进 seriesDraft——草稿只在播种时更新，
+   * 定妆图失败后 series 刷新了、草稿却还是旧的，角色卡就一直不显示错误。
+   * 用名字索引：项目内角色名唯一（db 有 idx_characters_project_name），
+   * 而草稿里新加的角色还没有 id。
+   */
+  const castLive = React.useMemo(() => {
+    const m = new Map<string, { status?: string; error?: string | null; refUrl?: string | null }>()
+    for (const c of (seriesReady ? series.characters : []) as any[]) {
+      m.set(c.name, { status: c.status, error: c.error, refUrl: c.refUrl })
     }
     return m
-  }, [storyReady, story])
+  }, [seriesReady, series])
   const stylePrefix: string = seriesReady ? series.project.stylePrefix : (storyReady ? story.project.stylePrefix : '')
   const seriesEpisodes: EpisodeSummary[] = seriesReady ? series.episodes : []
 
@@ -265,14 +331,22 @@ export function StudioView({ api }: { api: StudioApi }) {
   // ── 导航 ──────────────────────────────────────────────
   const openProject = React.useCallback((pid: string) => {
     setProjectId(pid); setEpisodeId(null); setStory(null); setRun(null); setLog(''); setSentence('')
+    setStoryState('loading')
     void loadSeries(pid)
   }, [loadSeries])
 
   const openEpisode = React.useCallback((pid: string, epId: string) => {
     setProjectId(pid); setEpisodeId(epId); setLog(''); setSentence('')
-    void loadEpisode(epId)
+    // 换一集就把上一集的分镜和运行状态清掉。留着不是"少刷一次"，是**右栏
+    // 会原地显示上一集的图、视频段和成片**——比空白更糟，因为它看起来是对的：
+    // 用户点进一集从没生成过的，却看见满栏画面和一个「已完成」。
+    const same = epId === episodeId
+    if (!same) { setStory(null); setRun(null) }
+    // 点的是已经打开的这一集 → 当成就地刷新（keepRun），否则右栏会为了
+    // 一次"刷新"把满栏画面清成骨架再长回来。
+    void loadEpisode(epId, same)
     if (series?.project?.id !== pid) void loadSeries(pid)
-  }, [loadEpisode, loadSeries, series])
+  }, [loadEpisode, loadSeries, series, episodeId])
 
   // ── 动作：剧设定 ──────────────────────────────────────
   const doGenerateBible = React.useCallback(async () => {
@@ -344,8 +418,14 @@ export function StudioView({ api }: { api: StudioApi }) {
   }
 
   /** 暂停 / 停止 / 继续。三个都只是发一个请求，随后拉一次最新状态。 */
+  //
+  // 记住"正在办哪一件"而不是一个布尔量：三颗按钮同处一行，只锁不标的话
+  // 用户看不出自己点的是哪颗生效了。串了两发请求（发指令 + 拉状态），停得
+  // 慢的时候要等好几秒，这期间原来完全没有反馈。
+  const [autoAction, setAutoAction] = React.useState<'pause' | 'cancel' | 'resume' | null>(null)
   const controlAutopilot = async (action: 'pause' | 'cancel' | 'resume') => {
-    if (projectId === null) return
+    if (projectId === null || autoAction !== null) return
+    setAutoAction(action)
     try {
       if (action === 'resume') {
         setAuto(await api.autopilotResume({ projectId }))
@@ -365,6 +445,7 @@ export function StudioView({ api }: { api: StudioApi }) {
         setLog(r.note)
       }
     } catch (e) { notify(String(e).replace(/^Error:\s*/, ''), true) }
+    finally { setAutoAction(null) }
   }
 
   // ── 动作：本集 ────────────────────────────────────────
@@ -444,6 +525,39 @@ export function StudioView({ api }: { api: StudioApi }) {
     } catch (e) { setLog('启动失败：' + String(e)); notify('启动失败：' + String(e), true) }
   }
 
+  // 本集当前的分辨率档。story 还没到位时先按默认档显示，避免下拉框闪一下空值。
+  const resolution: '720p' | '1080p' = storyReady && story.episode?.videoResolution === '1080p' ? '1080p' : '720p'
+
+  /**
+   * 换分辨率。已经出过的视频段会被作废重出——**这是要重新花的钱**，所以先弹确认，
+   * 把段数摆出来。不作废不行：一集里混着两档，成片拼出来是坏的。
+   */
+  const applyResolution = async (next: '720p' | '1080p') => {
+    if (episodeId === null || next === resolution) return
+    try {
+      const r = await api.episodeSetResolution({ episodeId, resolution: next })
+      await loadEpisode(episodeId, true)
+      notify(r.discardedVideos > 0
+        ? `已切到 ${next}，${r.discardedVideos} 段视频需重新生成（分镜图保留）`
+        : `已切到 ${next}`)
+    } catch (e) { notify('切换分辨率失败：' + String(e), true) }
+  }
+
+  const requestResolution = (next: '720p' | '1080p') => {
+    if (episodeId === null || next === resolution) return
+    const madeVideos = ((storyReady ? story.shots : []) as any[]).filter((x) => x?.videoUrl).length
+    if (madeVideos === 0) { void applyResolution(next); return }
+    setConfirm({
+      title: `切到 ${next}？已生成的 ${madeVideos} 段视频要重出`,
+      description: `一集之内所有视频段必须同一分辨率，否则拼出来的成片是坏的（帧尺寸不一致）。`
+        + `所以换档会作废这 ${madeVideos} 段并重新生成，要重新花一次视频的钱。`
+        + `分镜图保留、不用重出，剧本也不受影响。`,
+      confirmLabel: `作废 ${madeVideos} 段并切到 ${next}`,
+      danger: true,
+      onConfirm: () => applyResolution(next),
+    })
+  }
+
   const doStop = async (kind: 'pause' | 'cancel') => {
     if (!run?.id) return
     setLog(kind === 'pause' ? '正在暂停…' : '正在取消…')
@@ -467,6 +581,8 @@ export function StudioView({ api }: { api: StudioApi }) {
 
   // ── 动作：增删 ────────────────────────────────────────
   const addEpisode = React.useCallback(async (pid: string) => {
+    if (addBusy) return
+    setAddBusy(true)
     try {
       const ep = await api.episodeCreate({ projectId: pid })
       await refreshProjects()
@@ -474,7 +590,8 @@ export function StudioView({ api }: { api: StudioApi }) {
       openEpisode(pid, ep.id)
       notify('已新增一集')
     } catch (e) { notify('新增剧集失败：' + String(e), true) }
-  }, [api, refreshProjects, loadSeries, openEpisode, series, notify])
+    finally { setAddBusy(false) }
+  }, [api, addBusy, refreshProjects, loadSeries, openEpisode, series, notify])
 
   const requestRemoveEpisode = (ep: { id: string; idx: number; title: string }) => {
     setConfirm({
@@ -582,7 +699,10 @@ export function StudioView({ api }: { api: StudioApi }) {
         <ProjectRail
           api={api}
           projects={projects}
+          projectsState={projectsState}
+          addBusy={addBusy}
           refresh={refreshProjects}
+          retry={retryProjects}
           projectId={projectId}
           episodeId={episodeId}
           busy={locked}
@@ -626,7 +746,7 @@ export function StudioView({ api }: { api: StudioApi }) {
                     />
                     <Button
                       variant="primary"
-                      disabled={locked || (!inEpisode && sentence.trim() === '')}
+                      disabled={locked || (inEpisode ? !storyReady : (!seriesReady || sentence.trim() === ''))}
                       onClick={inEpisode ? requestGenerateEpisode : requestGenerateBible}
                       icon={genBusy
                         ? <IconLoadingOutline16 size={16} className="cs-spin" />
@@ -656,14 +776,20 @@ export function StudioView({ api }: { api: StudioApi }) {
                         liveById={liveById}
                         onViewShot={viewShot}
                         disabled={locked}
+                        generating={genBusy}
+                        running={running}
                         onOpenSeries={() => { if (projectId !== null) openProject(projectId) }}
                         requestRemoveShot={requestRemoveShot}
                       />
-                      : <div className="cs-skeleton" aria-label="加载中"><i /><i /><i /></div>
+                      : storyState === 'error'
+                        ? <LoadError what="本集分镜" className="cs-empty"
+                          onRetry={() => { if (episodeId !== null) void loadEpisode(episodeId) }} />
+                        : <Skeleton shape="card" label="正在加载本集分镜" />
                   ) : (
                     seriesReady
                       ? <SeriesView
                         draft={seriesDraft}
+                        castLive={castLive}
                         episodes={seriesEpisodes}
                         disabled={locked}
                         onOpenEpisode={(epId) => { if (projectId !== null) openEpisode(projectId, epId) }}
@@ -672,9 +798,14 @@ export function StudioView({ api }: { api: StudioApi }) {
                         requestRemoveCastMember={requestRemoveCastMember}
                         requestRemoveSeries={requestRemoveSeries}
                         auto={auto}
+                        generating={genBusy}
+                        addBusy={addBusy}
                         onViewPortrait={(name, src) => openViewer([{ kind: 'image', src, title: name, caption: '定妆图 · 全剧共用' }], 0)}
                       />
-                      : <div className="cs-skeleton" aria-label="加载中"><i /><i /><i /></div>
+                      : seriesState === 'error'
+                        ? <LoadError what="剧设定" className="cs-empty"
+                          onRetry={() => { if (projectId !== null) void loadSeries(projectId) }} />
+                        : <Skeleton shape="card" label="正在加载剧设定" />
                   )}
                 </div>
               </div>
@@ -683,11 +814,25 @@ export function StudioView({ api }: { api: StudioApi }) {
                 <div className="cs-dock-inner">
                   {inEpisode ? (
                     <>
-                      <div className="cs-dock-meta">
-                        <span>{draft.shots.length} 镜</span>
-                        <SaveState dirty={draft.dirty} />
+                      <div className="cs-dock-meta" aria-live="polite">
+                        {/* 数据没对齐时不要报数：draft 已经是新一集的空草稿（0 镜），
+                            右边的保存态却还是上一集的——两半拼在一起是错的。 */}
+                        <span>{storyReady ? `${draft.shots.length} 镜` : '载入中…'}</span>
+                        {storyReady && <SaveState dirty={draft.dirty} />}
                         <span className="cs-dock-msg" title={log}>{log}</span>
                       </div>
+
+                      <label className="cs-dock-select" title="视频分辨率。1080p 的像素量是 720p 的 2.25 倍，方舟按分辨率档计价。竖屏发短视频平台 720p 足够。">
+                        <span>清晰度</span>
+                        <select
+                          value={resolution}
+                          disabled={locked || !storyReady}
+                          onChange={(e) => { requestResolution(e.target.value as '720p' | '1080p') }}
+                        >
+                          <option value="720p">720p · 省</option>
+                          <option value="1080p">1080p · 贵</option>
+                        </select>
+                      </label>
 
                       <Button
                         variant="outline"
@@ -714,7 +859,7 @@ export function StudioView({ api }: { api: StudioApi }) {
                         <Button
                           variant="primary"
                           icon={<IconPlayOutline16 size={16} />}
-                          disabled={genBusy || draft.shots.length < MIN_SHOTS}
+                          disabled={genBusy || !storyReady || draft.shots.length < MIN_SHOTS}
                           title={draft.shots.length < MIN_SHOTS ? `至少 ${MIN_SHOTS} 镜才能生成` : undefined}
                           onClick={() => { void doRun() }}
                         >
@@ -725,7 +870,7 @@ export function StudioView({ api }: { api: StudioApi }) {
                   ) : (
                     <>
                       <div className="cs-dock-meta">
-                        <span>{seriesEpisodes.length} 集 · {seriesDraft.cast.length} 位角色</span>
+                        <span>{seriesReady ? `${seriesEpisodes.length} 集 · ${seriesDraft.cast.length} 位角色` : '载入中…'}</span>
                         {autoRunning
                           ? <span className="cs-tag" data-tone="run">{autopilotLabel(auto!)}</span>
                           : autoPaused
@@ -745,27 +890,42 @@ export function StudioView({ api }: { api: StudioApi }) {
                       </Button>
                       {autoRunning ? (
                         <>
-                          <Button variant="outline" icon={<IconPauseOutline16 size={16} />}
+                          {/* 一条龙的"停"不是瞬时的：服务端要等当前这一步做完才
+                              收手，所以这三颗按钮必须自己标出"指令已经发出去了"，
+                              否则用户会反复点，还以为没生效。 */}
+                          <Button variant="outline" disabled={autoAction !== null}
+                            icon={autoAction === 'pause' ? <Spinner size={16} /> : <IconPauseOutline16 size={16} />}
                             title="当前这一步做完就停，已完成的都保留，之后可以继续"
-                            onClick={() => { void controlAutopilot('pause') }}>暂停</Button>
-                          <Button variant="outline" className="cs-btn-danger"
-                            icon={<IconStopFill16 size={16} />} title="中断整条流程，不再继续；已完成的都保留"
-                            onClick={() => { void controlAutopilot('cancel') }}>停止</Button>
+                            onClick={() => { void controlAutopilot('pause') }}>
+                            {autoAction === 'pause' ? '暂停中' : '暂停'}
+                          </Button>
+                          <Button variant="outline" className="cs-btn-danger" disabled={autoAction !== null}
+                            icon={autoAction === 'cancel' ? <Spinner size={16} /> : <IconStopFill16 size={16} />}
+                            title="中断整条流程，不再继续；已完成的都保留"
+                            onClick={() => { void controlAutopilot('cancel') }}>
+                            {autoAction === 'cancel' ? '停止中' : '停止'}
+                          </Button>
                         </>
                       ) : autoPaused ? (
                         <>
-                          <Button variant="outline" className="cs-btn-danger"
-                            icon={<IconStopFill16 size={16} />} title="不再继续这一趟；已完成的都保留"
-                            onClick={() => { void controlAutopilot('cancel') }}>结束</Button>
-                          <Button variant="primary" icon={<IconPlayOutline16 size={16} />}
+                          <Button variant="outline" className="cs-btn-danger" disabled={autoAction !== null}
+                            icon={autoAction === 'cancel' ? <Spinner size={16} /> : <IconStopFill16 size={16} />}
+                            title="不再继续这一趟；已完成的都保留"
+                            onClick={() => { void controlAutopilot('cancel') }}>
+                            {autoAction === 'cancel' ? '结束中' : '结束'}
+                          </Button>
+                          <Button variant="primary" disabled={autoAction !== null}
+                            icon={autoAction === 'resume' ? <Spinner size={16} /> : <IconPlayOutline16 size={16} />}
                             title="接着上次的进度往下跑，已完成的自动跳过"
-                            onClick={() => { void controlAutopilot('resume') }}>继续</Button>
+                            onClick={() => { void controlAutopilot('resume') }}>
+                            {autoAction === 'resume' ? '继续中' : '继续'}
+                          </Button>
                         </>
                       ) : (
                         <Button
                           variant="primary"
                           icon={<IconSparkle16 size={16} />}
-                          disabled={locked || seriesDraft.cast.length === 0}
+                          disabled={locked || !seriesReady || autoState === 'loading' || seriesDraft.cast.length === 0}
                           title={seriesDraft.cast.length === 0 ? '先立项，定下剧名、主线与角色班底' : undefined}
                           onClick={() => setAutoOpen(true)}
                         >
@@ -781,7 +941,9 @@ export function StudioView({ api }: { api: StudioApi }) {
         </main>
 
         <PreviewPane
-          story={story}
+          story={storyReady ? story : null}
+          storyState={inEpisode ? storyState : 'ready'}
+          inEpisode={inEpisode}
           run={run}
           api={api}
           notify={notify}

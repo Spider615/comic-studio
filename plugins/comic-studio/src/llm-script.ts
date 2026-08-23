@@ -81,11 +81,61 @@ async function complete(ctx: Context, system: string, user: string, signal?: Abo
   return text
 }
 
+/** JSON 解析/校验失败时最多跑几次（含首次）。 */
+const MAX_JSON_ATTEMPTS = 3
+
+/** 重来时喂回去的纠正说明。把**上一次的具体错误**摆出来，模型才知道改哪。 */
+function retryNote(err: Error): string {
+  return [
+    '【重要：你上一次的输出无法使用】',
+    `失败原因：${err.message}`,
+    '请重新输出一份**完整、严格合法**的 JSON，特别注意：',
+    '- 只输出 JSON 本身，不要 markdown 代码块，不要任何解释文字',
+    '- 结构标点必须是**半角**：冒号 `:`、逗号 `,`、引号 `"`；中文标点只允许出现在字段的**值**里面',
+    '- 每个属性名后面必须紧跟一个半角冒号',
+    '- 值里面出现的双引号要转义成 \\"',
+    '- 不要有多余的尾逗号，所有括号要配对闭合',
+  ].join('\n')
+}
+
+/**
+ * 跑一次补全并解析成结构化结果，**解析失败就带着错误原因重来**。
+ *
+ * 为什么必须自己重试：请求侧压根没有 JSON 模式可开——dsh-llm 的 GenerateOptions
+ * 里没有 response_format 字段，格式全靠提示词自觉。模型在长输出的后段偶尔会手滑
+ * （全角冒号、漏逗号、引号没转义）。单集看是小概率，但一条龙要连写十几集：按单集
+ * 5% 估，12 集里至少崩一次的概率就有 46%——而写作阶段一集失败会掀掉整条一条龙
+ * （autopilot.ts 阶段一是直接 throw，跟出片阶段"连挂两集才停"的策略并不一致）。
+ *
+ * 只有 **parse 抛的错**才重来：那些都是"输出不合要求"，把原因喂回去有救。
+ * complete() 抛的错（网络失败、被暂停、max-tokens 截断）原样上抛——重试它们
+ * 没有意义，被用户暂停时还接着重试更是错的。
+ */
+async function completeJson<T>(
+  ctx: Context, system: string, user: string,
+  parse: (text: string) => T,
+  signal?: AbortSignal,
+): Promise<T> {
+  let lastError: Error | undefined
+  for (let attempt = 1; attempt <= MAX_JSON_ATTEMPTS; attempt++) {
+    // 上一轮解析失败之后用户可能已经点了暂停，别再白跑一次。
+    signal?.throwIfAborted()
+    const prompt = lastError === undefined ? user : `${user}\n\n${retryNote(lastError)}`
+    const text = await complete(ctx, system, prompt, signal)
+    try {
+      return parse(text)
+    } catch (e) {
+      lastError = e as Error
+      console.warn(`[comic-studio] 第 ${attempt}/${MAX_JSON_ATTEMPTS} 次输出解析失败：${lastError.message}`)
+    }
+  }
+  throw new Error(`模型连续 ${MAX_JSON_ATTEMPTS} 次输出都无法解析，最后一次：${lastError!.message}`)
+}
+
 /** 第一步：一句话 → 全剧设定。 */
 export async function generateSeriesBible(ctx: Context, oneSentence: string, signal?: AbortSignal): Promise<SeriesGenResult> {
   try {
-    const text = await complete(ctx, SERIES_PROMPT, oneSentence, signal)
-    return { ok: true, bible: parseSeriesBible(text) }
+    return { ok: true, bible: await completeJson(ctx, SERIES_PROMPT, oneSentence, parseSeriesBible, signal) }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }
@@ -104,8 +154,9 @@ export interface EpisodeContext {
 /** 第二步：全剧设定 + 前情 → 本集分镜。 */
 export async function generateEpisodeScript(ctx: Context, input: EpisodeContext, signal?: AbortSignal): Promise<EpisodeGenResult> {
   try {
-    const text = await complete(ctx, EPISODE_PROMPT, buildEpisodePrompt(input), signal)
-    return { ok: true, script: parseEpisodeScript(text, input.bible.characters.map((c) => c.name)) }
+    const names = input.bible.characters.map((c) => c.name)
+    const script = await completeJson(ctx, EPISODE_PROMPT, buildEpisodePrompt(input), (t) => parseEpisodeScript(t, names), signal)
+    return { ok: true, script }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }

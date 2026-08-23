@@ -2,6 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { ComicStudioService } from './service.js'
 import { installMediaRoute } from './media-route.js'
 import { installStudioTools } from './studio-tools.js'
+import { installJobNotices } from './jobs.js'
 import { ensureChatWorkspace } from './chat-workspace.js'
 
 export const name = 'comic-studio'
@@ -19,6 +20,11 @@ export function apply(ctx: Context) {
   // 才发布的——两个都等到了再装，装不上就整块不装，不会让 apply 因为一个可选
   // 能力而失败。
   ctx.inject(['tools', 'comicStudio'], (toolCtx) => { installStudioTools(toolCtx) })
+
+  // 后台任务跑完主动把结果送回发起它的会话（见 jobs.ts）。`jobs` 是官方的
+  // 后台作业注册表，本部署里由 dsh-base 提供；万一某个组合没挂，任务照跑，
+  // 只是不会自己来敲门——所以是 inject 而不是硬依赖。
+  ctx.inject(['jobs'], (jobCtx) => { installJobNotices(jobCtx) })
 
   // 备好对话用的工作区，省掉用户点「Choose workspace」那一步（见 chat-workspace.ts）。
   // 失败只警告不抛：工作区是体验问题，不该把整个插件拖挂。

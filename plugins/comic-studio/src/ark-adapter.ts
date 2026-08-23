@@ -1,10 +1,11 @@
 import { Context } from '@deepseek-ai/cordis'
-import type { CharacterRow, ShotRow } from './types.js'
+import type { CharacterRow, ShotRow, VideoResolution } from './types.js'
 
-export const IMAGE_MODEL = process.env.ARK_IMAGE_MODEL ?? 'doubao-seedream-5-0-pro-260628'
-export const VIDEO_MODEL = process.env.ARK_VIDEO_MODEL ?? 'doubao-seedance-2-5-260628'
+export const IMAGE_MODEL = process.env.ARK_IMAGE_MODEL ?? 'doubao-seedream-4-0-250828'
+export const VIDEO_MODEL = process.env.ARK_VIDEO_MODEL ?? 'doubao-seedance-2-0-mini-260615'
 
-interface ArkLike { client: { generateImage(o: { model: string; prompt: string; referenceImageUrls?: string[]; size?: string; signal?: AbortSignal }): Promise<string[]>; submitVideoTask(r: { model: string; prompt: string; firstFrameUrl?: string; lastFrameUrl?: string; duration?: number; generateAudio?: boolean }, signal?: AbortSignal): Promise<string>; waitVideoTask(id: string, o?: { timeoutMs?: number; signal?: AbortSignal }): Promise<{ status: string; videoUrl?: string; error?: string; requestedDuration?: number; seed?: number }> } }
+
+interface ArkLike { client: { generateImage(o: { model: string; prompt: string; referenceImageUrls?: string[]; size?: string; signal?: AbortSignal }): Promise<string[]>; submitVideoTask(r: { model: string; prompt: string; firstFrameUrl?: string; lastFrameUrl?: string; duration?: number; resolution?: string; generateAudio?: boolean }, signal?: AbortSignal): Promise<string>; waitVideoTask(id: string, o?: { timeoutMs?: number; signal?: AbortSignal }): Promise<{ status: string; videoUrl?: string; error?: string; requestedDuration?: number; seed?: number }> } }
 
 export function arkClient(ctx: Context): ArkLike['client'] {
   const svc = ctx.get('ark') as ArkLike | undefined
@@ -82,11 +83,45 @@ export function isRealPersonRejection(msg: string): boolean {
   return /may contain real person|InputImageSensitiveContentDetected/i.test(msg)
 }
 
+/**
+ * **出图**侧的风控判别。跟 isRealPersonRejection 不是一回事，别混：
+ *   · isRealPersonRejection → `InputImageSensitiveContentDetected`，
+ *     是把**已生成的图**喂给视频模型时被判"疑似真人照片"，问题在图、改画风有救；
+ *   · 这一个 → `OutputImageSensitiveContentDetected`，是文生图这一步**输出的图**
+ *     本身不合规，由提示词里的外貌/装束描述触发，改画风**没用**。
+ * 两者的自愈手段相反，所以必须分开判。
+ */
+export function isImagePolicyRejection(msg: string): boolean {
+  return /OutputImageSensitiveContentDetected/i.test(msg)
+}
+
+/** 把定妆图失败翻译成「改哪里」而不是一串错误码。 */
+export function explainPortraitError(name: string, msg: string): string {
+  if (isImagePolicyRejection(msg)) {
+    return `角色「${name}」的定妆图被方舟风控拒绝：输出图不合规。`
+      + '这类拒绝是**外貌描述**触发的，换画风没用——请到剧设定页改这位角色的外貌，'
+      + '把可能撞上受限形象的词换掉（特定年代的制服/装束、职务标志物、名人特征最容易中招），'
+      + '再重新生成本集。原始错误：' + msg
+  }
+  if (/SensitiveContentDetected|PolicyViolation/i.test(msg)) {
+    return `角色「${name}」的定妆图被方舟风控拒绝。请到剧设定页调整这位角色的外貌描述后重试。原始错误：` + msg
+  }
+  return `角色「${name}」的定妆图生成失败：${msg}`
+}
+
 export type VideoSubmitResult = { ok: true; taskId: string } | { ok: false; error: string }
 
-export async function submitShotVideo(ctx: Context, firstFrameUrl: string, lastFrameUrl: string | undefined, motionPrompt: string, duration: number, signal?: AbortSignal): Promise<VideoSubmitResult> {
+/**
+ * 提交一段分镜视频。
+ *
+ * `resolution` 由**剧集**给定，不取全局默认——一集之内所有段必须同档，
+ * 混档拼出来的成片是坏的（见 types.ts 的 VIDEO_RESOLUTIONS 注释）。
+ * 而且必须显式传：dsh-ark 的 client 在漏传时会主动补 '1080p'
+ * （plugins/ark/src/client.ts submitVideoTask），不是服务端默认值。
+ */
+export async function submitShotVideo(ctx: Context, firstFrameUrl: string, lastFrameUrl: string | undefined, motionPrompt: string, duration: number, resolution: VideoResolution, signal?: AbortSignal): Promise<VideoSubmitResult> {
   try {
-    const id = await arkClient(ctx).submitVideoTask({ model: VIDEO_MODEL, prompt: motionPrompt, firstFrameUrl, lastFrameUrl, duration, generateAudio: true }, signal)
+    const id = await arkClient(ctx).submitVideoTask({ model: VIDEO_MODEL, prompt: motionPrompt, firstFrameUrl, lastFrameUrl, duration, resolution, generateAudio: true }, signal)
     return { ok: true, taskId: id }
   } catch (e) { return { ok: false, error: explainVideoError((e as Error).message) } }
 }

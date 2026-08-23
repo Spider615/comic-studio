@@ -46,9 +46,16 @@ export function AutopilotDialog({ open, episodes, canMakeFilm, filmBlockedReason
   const [scope, setScope] = React.useState<AutopilotScope>('full')
   const [overwriteScript, setOverwriteScript] = React.useState(false)
 
-  // 每次打开都按当前集数重新起算，别把上一次的输入带进来。
+  // 每次**打开**按当前集数重新起算，别把上一次的输入带进来。
+  //
+  // 依赖里只能有 open：原来把 have / canMakeFilm 也列进去，于是弹窗开着的
+  // 时候剧集列表一刷新（一条龙轮询每做完一集就刷一次），这个 effect 就重跑，
+  // 把用户刚敲进去的集数抹回默认值——输入框在手底下自己变了。
+  const wasOpen = React.useRef(false)
   React.useEffect(() => {
-    if (!open) return
+    if (!open) { wasOpen.current = false; return }
+    if (wasOpen.current) return
+    wasOpen.current = true
     setTargetCount(Math.max(1, have))
     setOverwriteScript(false)
     setScope(canMakeFilm ? 'full' : 'script')

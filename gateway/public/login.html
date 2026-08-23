@@ -81,6 +81,23 @@
   /* 冷却中的重发按钮。禁用态要看得出来是"还不能点"，不是"点了没反应"。 */
   .linkish:disabled { color: var(--muted); cursor: default; text-decoration: none; }
   .btn:disabled { opacity: .5; cursor: default; filter: none; }
+  /* 提交中的按钮。禁用态本身只说明"不能点"，说不出"正在办"——登录要过一次
+     SMTP/密码校验，最长能等十几到几十秒，光把按钮变灰跟页面卡死没有区别。 */
+  .btn[data-busy], .linkish[data-busy] { opacity: 1; }
+  .btn[data-busy] { filter: none; cursor: progress; }
+  .spin {
+    display: inline-block; width: 1em; height: 1em; margin-right: .5em;
+    vertical-align: -.15em; border-radius: 50%;
+    border: 2px solid currentColor; border-top-color: transparent;
+    animation: mx-spin .7s linear infinite;
+  }
+  @keyframes mx-spin { to { transform: rotate(360deg); } }
+  /* 减少动效时不转圈，改成呼吸——但**不能直接停掉**：一个静止的转圈图标
+     就是"卡住了"，那正是这里要消除的观感。 */
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: mx-pulse 1.4s ease-in-out infinite; }
+    @keyframes mx-pulse { 50% { opacity: .35; } }
+  }
   /* 有效期倒计时。脚本没跑时它是一行静态文字，跑了就变成走字的。 */
   .expiry { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
   .expiry:empty { display: none; }
@@ -105,6 +122,51 @@
     <p class="note"><!--NOTE--></p>
   </main>
 <script>
+/*
+ * 提交反馈。
+ *
+ * 表单是老老实实的 POST + 整页跳转，所以「点完到下一屏」中间隔着一次完整的
+ * 服务端往返：密码校验要跑 argon2，发验证码要等一次 SMTP 投递——慢的时候
+ * 十几秒起。这期间浏览器自己那根进度条在很多外壳里根本看不见，页面就是不动，
+ * 于是用户再点一次；第二下要么被 429 顶回一条看着像出错的提示，要么白等。
+ *
+ * 同样是渐进增强：这段不跑，表单照常提交，只是没有转圈。
+ */
+(function () {
+  function busy(btn) {
+    if (!btn || btn.dataset.busy) return false
+    btn.dataset.busy = '1'
+    var label = btn.dataset.busyLabel || '处理中…'
+    btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + label
+    btn.setAttribute('aria-busy', 'true')
+    // 同步 disabled 会吞掉这次提交吗？不会——这些提交钮都没有 name/value，
+    // 不参与表单数据。但保险起见仍等一拍，让浏览器先把请求发出去。
+    setTimeout(function () { btn.disabled = true }, 0)
+    return true
+  }
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target
+    if (!form || form.tagName !== 'FORM') return
+    var btn = e.submitter || form.querySelector('button[type="submit"]')
+    if (btn && btn.dataset.busy) { e.preventDefault(); return }   // 第二下直接吃掉
+    busy(btn)
+  })
+
+  // 从 bfcache 回来（点了浏览器后退）时按钮还留着上一次的忙态，得恢复原样。
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return
+    var list = document.querySelectorAll('[data-busy]')
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i]
+      delete b.dataset.busy
+      b.disabled = false
+      b.removeAttribute('aria-busy')
+      if (b.dataset.idleLabel) b.textContent = b.dataset.idleLabel
+    }
+  })
+})();
+
 /*
  * 两个倒计时：重发冷却、验证码有效期。
  *
@@ -136,7 +198,9 @@
 
   function tick() {
     var t = Date.now()
-    if (resend) {
+    if (resend && !resend.dataset.busy) {
+      // dataset.busy 是上面那段提交反馈立的旗：重发已经在路上时，这里再每秒
+      // 把文字写回「重新发送」，就会把转圈盖掉，看着像点了没生效。
       var wait = resendAt - t
       resend.disabled = wait > 0
       resend.textContent = wait > 0 ? '重新发送（' + Math.ceil(wait / 1000) + '）' : '重新发送'
@@ -148,15 +212,15 @@
       } else {
         // 过期了就当场说清楚，别让人填完再被服务端拒一次。
         expiry.textContent = '验证码已过期，重新发一个'
-        if (submit) submit.disabled = true
-        if (resend) { resend.disabled = false; resend.textContent = '重新发送' }
+        if (submit && !submit.dataset.busy) submit.disabled = true
+        if (resend && !resend.dataset.busy) { resend.disabled = false; resend.textContent = '重新发送' }
       }
     }
   }
 
   tick()
   setInterval(tick, 1000)
-})()
+})();
 </script>
 </body>
 </html>

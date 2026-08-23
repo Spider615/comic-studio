@@ -16,6 +16,7 @@ import {
 import type { StudioApi } from './StudioView.js'
 import type { ViewerItem } from './MediaViewer.js'
 import { GlyphEye } from './icons.js'
+import { Skeleton, Img, type AsyncState } from './Loading.js'
 
 /**
  * 本机文件的 HTTP 出口，与服务端 media-route.ts 的 MEDIA_ROUTE 对应。
@@ -50,6 +51,9 @@ const RUN_LABEL: Record<string, string> = {
 
 export interface PreviewPaneProps {
   story: any
+  /** 本集分镜的加载态；不在剧集页时恒为 ready。 */
+  storyState: AsyncState
+  inEpisode: boolean
   run: any
   api: StudioApi
   /** 局部刷新剧集数据。**不要用 window.location.reload()**——整页刷新会把
@@ -63,10 +67,24 @@ export interface PreviewPaneProps {
   viewShot(idx: number, fallbackSrc?: string): void
 }
 
-export function PreviewPane({ story, run, api, reload, onCollapse, notify, openViewer, viewShot }: PreviewPaneProps) {
+export function PreviewPane({ story, storyState, inEpisode, run, api, reload, onCollapse, notify, openViewer, viewShot }: PreviewPaneProps) {
+  // 中栏切集时有骨架屏，右栏原来什么都没有：一整栏的图、视频段、成片会
+  // 原地停在上一集不动。停留几百毫秒到几秒，看起来完全是对的——用户点进
+  // 一集还没生成过的，却看见满栏画面。所以这一栏也要跟着进加载态。
+  const loading = inEpisode && storyState === 'loading'
   const running = run?.status === 'running'
   const progress = run?.data !== undefined ? safeJson(run.data.run?.progress) : null
   const runShots: any[] = run?.data?.shots ?? []
+  /**
+   * 角色定妆图的进度（pipeline 的第 1 步，排在所有分镜之前）。
+   *
+   * 班底 5 人时它要跑 3~5 分钟，而这期间分镜全是 pending、「分镜画面」是 0/N，
+   * 界面上没有一样东西在动——用户只会觉得卡死了。所以这一格必须单独说话。
+   * 第 2 集起定妆图全部命中缓存，done 一开始就等于 total，这行自然不出现。
+   */
+  const portraits: { done: number; total: number } | null =
+    progress?.portraits && typeof progress.portraits.total === 'number' ? progress.portraits : null
+  const castPending = running && portraits !== null && portraits.done < portraits.total
 
   // 只有**运行中**才让 runStatus 的快照盖住 story：那时 story 是旧的，
   // runStatus 每 2 秒回一次最新分镜，用它才能看到图逐张出现。
@@ -148,7 +166,7 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
         </Tooltip>
       </div>
 
-      <div className="cs-aside-scroll">
+      <div className="cs-aside-scroll" aria-busy={loading}>
         {run !== null && run !== undefined && (
           <section className="cs-aside-sec">
             <div className="cs-runcard">
@@ -169,6 +187,15 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
                 ))}
               </div>
 
+              {castPending && (
+                <div className="cs-runcard-msg">
+                  正在生成角色定妆图 {portraits!.done}/{portraits!.total}
+                  <br />
+                  <span className="cs-card-note">
+                    定妆图是全剧共用的，只在第 1 集出一次；出完才开始画分镜。
+                  </span>
+                </div>
+              )}
               {run.status === 'failed' && (
                 <div className="cs-runcard-msg" style={{ color: 'var(--dsw-alias-state-error-primary)' }}>
                   {String(run.data?.run?.error ?? '未知原因')}
@@ -184,15 +211,17 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
         <section className="cs-aside-sec">
           <div className="cs-aside-sec-title">
             分镜画面
-            {shots.length > 0 && <span className="cs-grow" />}
-            {shots.length > 0 && (
+            {!loading && shots.length > 0 && <span className="cs-grow" />}
+            {!loading && shots.length > 0 && (
               <span style={{ fontWeight: 400 }}>
                 {shots.filter((s) => s.imageUrl != null && s.imageUrl !== '').length}/{shots.length}
               </span>
             )}
           </div>
 
-          {shots.length === 0 ? (
+          {loading ? (
+            <Skeleton shape="cells" rows={6} label="正在加载分镜画面" />
+          ) : shots.length === 0 ? (
             <div className="cs-empty">选一集并生成剧本后<br />这里会逐张出现分镜画面</div>
           ) : (
             <div className="cs-cells">
@@ -211,7 +240,8 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
                     {has ? (
                       <button type="button" className="cs-cell-open" title={`看大图：镜 ${s.idx}`}
                         onClick={() => viewShot(s.idx, s.imageUrl)}>
-                        <img src={s.imageUrl} alt={`镜${s.idx}`} loading="lazy" />
+                        <Img src={s.imageUrl} alt={`镜${s.idx}`} lazy
+                          fallback={<span className="cs-cell-broken">这张图取不到了</span>} />
                         <span className="cs-eye"><GlyphEye size={18} /></span>
                       </button>
                     ) : null}
@@ -246,7 +276,7 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
           )}
         </section>
 
-        {segments.length > 0 && (
+        {!loading && segments.length > 0 && (
           <section className="cs-aside-sec">
             <div className="cs-aside-sec-title">
               视频段
@@ -262,14 +292,14 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
                     {g.from.imageUrl
                       ? <button type="button" className="cs-seg-thumb" title={`看大图：镜 ${g.no}（首帧）`}
                         onClick={() => viewShot(g.no, g.from.imageUrl)}>
-                        <img src={g.from.imageUrl} alt="" /><span className="cs-eye"><GlyphEye size={11} /></span>
+                        <Img src={g.from.imageUrl} alt="" lazy /><span className="cs-eye"><GlyphEye size={11} /></span>
                       </button>
                       : <i />}
                     <span className="cs-seg-arrow">→</span>
                     {g.to.imageUrl
                       ? <button type="button" className="cs-seg-thumb" title={`看大图：镜 ${g.no + 1}（尾帧）`}
                         onClick={() => viewShot(g.no + 1, g.to.imageUrl)}>
-                        <img src={g.to.imageUrl} alt="" /><span className="cs-eye"><GlyphEye size={11} /></span>
+                        <Img src={g.to.imageUrl} alt="" lazy /><span className="cs-eye"><GlyphEye size={11} /></span>
                       </button>
                       : <i />}
                   </span>
@@ -299,7 +329,7 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
           </section>
         )}
 
-        {finished && deliverables.length > 0 && (
+        {!loading && finished && deliverables.length > 0 && (
           <section className="cs-aside-sec">
             <div className="cs-aside-sec-title">交付物</div>
             <div className="cs-deliver">
@@ -318,7 +348,11 @@ export function PreviewPane({ story, run, api, reload, onCollapse, notify, openV
                         <div className="cs-deliver-k">成片 MP4</div>
                         {/* 直接内嵌播放：本机文件经 media 路由喂给 <video>，
                             不必再让用户自己去访达里翻。 */}
-                        <video className="cs-deliver-video" src={mediaUrl(d.value)} controls preload="metadata" />
+                        {/* 取不到就说一声：成片是本机文件经 media 路由喂出来的，
+                            文件被挪走或路由挂了，原来只会剩一个不能播的黑框。 */}
+                        <video className="cs-deliver-video" src={mediaUrl(d.value)} controls preload="metadata">
+                          这个浏览器放不了这段成片，可复制下面的路径本地打开。
+                        </video>
                         <div className="cs-deliver-actions">
                           <Button size="sm" variant="outline" icon={<IconPlayOutline16 size={14} />}
                             onClick={() => openViewer([{ kind: 'video', src: mediaUrl(d.value), title: '成片 MP4', caption: d.value }])}>

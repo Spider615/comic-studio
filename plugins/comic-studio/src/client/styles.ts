@@ -16,6 +16,19 @@
 const TAG_ID = 'dsh-comic-studio/studio.css'
 
 export const STUDIO_CSS = `
+/* 骨架屏的两个色：底色 + 扫过去的那道亮带。
+   原来底色用 --dsw-alias-bg-skeleton、亮带直接写 transparent，亮带于是
+   露出的是卡片背景——浅色主题下两者差不到 4%，整条骨架几乎看不见，等于
+   没有加载动画。改成同一支中性灰的两个透明度：浅色主题上是"更深的灰"，
+   深色主题上是"更亮的灰"，两边都有对比度，且不必写两套配色。
+
+   定义在 :root 而不是 .cs-root：首屏遮罩（见 heroBoot.ts）画的骨架在官方
+   hero 里，够不着工场自己的根容器。 */
+:root{
+  --cs-skel-base:rgba(128,128,128,.16);
+  --cs-skel-shine:rgba(128,128,128,.32);
+}
+
 /* ══════════════ 根容器与外壳 ══════════════ */
 .cs-root{
   position:absolute; inset:0; z-index:10;
@@ -38,6 +51,14 @@ export const STUDIO_CSS = `
 @keyframes cs-shimmer{from{background-position:100% 50%}to{background-position:0 50%}}
 @media (prefers-reduced-motion:reduce){
   .cs-root,.cs-root *{animation:none!important;transition:none!important}
+  /* 但**加载指示不能一起掐掉**：这条规则原来是一刀切的 !important，
+     结果把全站唯一表示"正在忙"的动效（转圈、骨架扫光）也停成了静止图形——
+     转圈停住就是个死掉的图标，用户只会以为界面卡了。
+     减少动效要避免的是位移/旋转这类前庭刺激，不是"别告诉我在加载"，
+     所以这里把它们换成纯不透明度的呼吸，既不动也仍然在动。 */
+  .cs-root .cs-spin,
+  .cs-root .cs-skel i,
+  .cs-root .cs-cell-skel{animation:cs-pulse 1.6s ease-in-out infinite!important}
 }
 
 /* ══════════════ 顶栏 ══════════════ */
@@ -86,6 +107,25 @@ export const STUDIO_CSS = `
 .cs-rail-title{flex:1;font-size:12px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary)}
 .cs-rail-list{flex:1;min-height:0;overflow-y:auto;padding:2px 8px 16px}
 .cs-rail-empty{padding:28px 16px;text-align:center;font-size:12px;line-height:20px;color:var(--dsw-alias-label-caption)}
+/* 「加载失败」跟「还没有剧目」必须长得不一样：前者是能重试的错误，后者是
+   叫你去建一部。原来两种情况都渲染成同一句空态文案，网络断了看着像账号空的。 */
+.cs-rail-empty[data-tone="err"],.cs-empty[data-tone="err"]{color:var(--dsw-alias-state-error-primary)}
+.cs-rail-retry{
+  margin-top:8px;padding:4px 10px;border-radius:8px;font:inherit;font-size:12px;cursor:pointer;
+  border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);
+}
+.cs-rail-retry:hover{background:var(--dsw-specific-sidebar-nav-item-hover)}
+.cs-rail-retry:disabled{cursor:default;opacity:.55}
+
+/* ── 图片：等它真的解码完再淡入 ────────────────────────────────────
+   原来淡入挂的是 CSS animation，一挂载就播——慢网下用户先看到一个空框
+   优雅地淡进来，图片字节到齐时再"啪"地硬跳出来，等于把加载反馈用在了
+   最没用的地方。改成由 <Img>（Loading.tsx）在 onLoad 时翻 data-load，
+   淡入这才对应"图好了"。 */
+.cs-root img[data-load]{transition:opacity .28s var(--ds-ease-in-out)}
+.cs-root img[data-load="loading"]{opacity:0}
+.cs-root img[data-load="ready"]{opacity:1}
+@media (prefers-reduced-motion:reduce){.cs-root img[data-load]{transition:none}}
 
 .cs-proj{margin-bottom:1px}
 .cs-proj-row{
@@ -326,8 +366,11 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
   flex:none;width:18px;height:32px;border-radius:4px;object-fit:cover;display:block;
   background:var(--dsw-alias-bg-module-platform);
 }
+/* 底色给在**按钮**上而不是 <img> 上：图片在加载期间是 opacity:0（见
+   img[data-load]），连它自己的背景一起透明掉，于是缩略图位置会空一块。
+   把占位色放在容器上，图淡入时才有东西垫底。 */
 .cs-shot-thumb-btn{
-  position:relative;flex:none;padding:0;border:none;background:none;cursor:zoom-in;
+  position:relative;flex:none;padding:0;border:none;background:var(--cs-skel-base);cursor:zoom-in;
   display:block;line-height:0;border-radius:4px;overflow:hidden;
 }
 .cs-shot-line{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--dsw-alias-label-secondary)}
@@ -363,7 +406,9 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
   display:inline-flex;align-items:center;gap:5px;padding-left:4px;cursor:default;
   background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);
 }
-.cs-chip-face{width:16px;height:16px;border-radius:50%;object-fit:cover;display:block}
+/* 底色不是装饰：没有它，定妆图到齐之前这里是个 16px 的空洞，一排 chip 会
+   先塌一块再补上。给个占位灰，图淡入时位置早就占好了。 */
+.cs-chip-face{width:16px;height:16px;border-radius:50%;object-fit:cover;display:block;background:var(--cs-skel-base)}
 
 /* 底部动作条 */
 .cs-dock{
@@ -377,6 +422,29 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
 .cs-dock-saved{
   display:inline-flex;align-items:center;gap:3px;flex:none;
   font-size:12px;color:var(--dsw-alias-label-caption);
+}
+/* 清晰度选择器：坐在「保存本集」左边，让人在点生成之前就看见自己在花哪一档的钱。 */
+.cs-dock-select{
+  display:inline-flex;align-items:center;gap:6px;flex:none;
+  font-size:12px;color:var(--dsw-alias-label-tertiary);
+}
+.cs-dock-select select{
+  font:inherit;color:var(--dsw-alias-label-primary);
+  background:var(--dsw-alias-bg-base);
+  border:1px solid var(--dsw-alias-border-l1);border-radius:6px;
+  padding:4px 6px;cursor:pointer;
+}
+.cs-dock-select select:disabled{cursor:not-allowed;opacity:.5}
+
+/* 定妆失败的原因整行写出来——用户要照着它改外貌描述，藏在 title 里没用。 */
+.cs-char-err{
+  margin:-4px 0 8px 0;padding:8px 10px;
+  font-size:12px;line-height:1.6;
+  color:var(--dsw-alias-state-error-primary);
+  background:var(--dsw-alias-state-error-bg, transparent);
+  border:1px solid var(--dsw-alias-state-error-primary);
+  border-radius:8px;
+  word-break:break-word;
 }
 
 /* ── 右栏：预览与进度 ───────────────── */
@@ -435,7 +503,15 @@ textarea.cs-in{height:auto;min-height:56px;padding:8px 10px;line-height:20px;res
   position:relative;aspect-ratio:9/16;border-radius:9px;overflow:hidden;
   border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform);
 }
-.cs-cell img{width:100%;height:100%;object-fit:cover;display:block;animation:cs-fade .3s var(--ds-ease-in-out)}
+.cs-cell img{width:100%;height:100%;object-fit:cover;display:block}
+/* 图还在下载时，格子底下那层骨架继续扫——图淡入后自然把它盖住。 */
+.cs-cell-open:has(img[data-load="loading"]){background:linear-gradient(90deg,var(--cs-skel-base) 25%,var(--cs-skel-shine) 37%,var(--cs-skel-base) 63%);background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite}
+/* 图挂了（外链过期 / media 路由取不到）：别露一个破图图标，给一句人话。 */
+.cs-cell-broken{
+  position:absolute;inset:0;display:grid;place-items:center;padding:6px;text-align:center;
+  font-size:10px;line-height:14px;color:var(--dsw-alias-state-warn-label);
+  background:var(--dsw-alias-state-warn-tertiary);
+}
 /* 整格就是"看大图"的按钮；播放钮是右上角标，两者不抢点击。 */
 .cs-cell-open{position:absolute;inset:0;padding:0;border:none;background:none;cursor:zoom-in;display:block}
 .cs-cell-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
@@ -459,7 +535,7 @@ button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scal
 /* 已标记重做：跟"从没生成过"的空格子要一眼分开——虚线换成琥珀色实线。 */
 .cs-cell[data-tone="warn"]{border-color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-state-warn-tertiary)}
 .cs-cell-empty[data-tone="warn"]{color:var(--dsw-alias-state-warn-label);font-weight:600}
-.cs-cell-skel{position:absolute;inset:0;background:linear-gradient(90deg,var(--dsw-alias-bg-skeleton) 25%,transparent 37%,var(--dsw-alias-bg-skeleton) 63%);background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite}
+.cs-cell-skel{position:absolute;inset:0;background:linear-gradient(90deg,var(--cs-skel-base) 25%,var(--cs-skel-shine) 37%,var(--cs-skel-base) 63%);background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite}
 .cs-cell-idx{
   position:absolute;top:5px;left:5px;height:16px;padding:0 5px;border-radius:5px;
   display:inline-flex;align-items:center;font-size:10px;font-weight:600;
@@ -509,7 +585,7 @@ button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scal
   background:var(--dsw-alias-bg-module-platform);
 }
 .cs-seg-thumb{
-  position:relative;padding:0;border:none;background:none;cursor:zoom-in;
+  position:relative;padding:0;border:none;background:var(--cs-skel-base);cursor:zoom-in;
   display:block;line-height:0;border-radius:4px;overflow:hidden;
 }
 .cs-seg-arrow{font-size:10px;color:var(--dsw-alias-label-caption)}
@@ -543,6 +619,14 @@ button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scal
 .cs-viewer img,.cs-viewer video{
   max-width:100%;max-height:64vh;border-radius:12px;background:#000;display:block;object-fit:contain;
 }
+/* 媒体位：图/视频还没到时先占住这块地方，弹窗不会先塌成一条再跳开。
+   9:16 是分镜的固有比例，成片和视频段也都是竖的。 */
+.cs-viewer-stage{position:relative;width:100%;display:flex;justify-content:center;min-height:200px}
+.cs-viewer-busy{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  border-radius:12px;background:var(--cs-skel-base);
+  font-size:12px;color:var(--dsw-alias-label-tertiary);
+}
 .cs-viewer-caption{
   width:100%;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);
   text-align:center;word-break:break-word;
@@ -552,16 +636,42 @@ button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scal
 .cs-link{color:var(--dsw-alias-state-business-primary);text-decoration:none}
 .cs-link:hover{text-decoration:underline}
 
-/* 切换剧集时的骨架屏：三块与卡片同高的灰条，避免闪一屏"还没有分镜"。 */
-.cs-skeleton{display:flex;flex-direction:column;gap:14px}
-.cs-skeleton i{
-  display:block;border-radius:14px;
-  background:linear-gradient(90deg,var(--dsw-alias-bg-skeleton) 25%,transparent 37%,var(--dsw-alias-bg-skeleton) 63%);
+/* ══════════════ 骨架屏 ══════════════
+   一套形状，四个尺码。原来只有"中栏三大块"这一种，于是左栏、右栏、分集
+   列表这些同样要等网络的地方只能干等着——甚至先闪一屏"还没有…"的空态。
+   每处列表各自复制一遍灰条的写法容易走形，所以统一收在 .cs-skel 下，
+   由 data-shape 选形状，条数由调用方给。 */
+.cs-skel{display:flex;flex-direction:column;gap:14px}
+.cs-skel i{
+  display:block;border-radius:14px;height:64px;
+  background:linear-gradient(90deg,var(--cs-skel-base) 25%,var(--cs-skel-shine) 37%,var(--cs-skel-base) 63%);
   background-size:400% 100%;animation:cs-shimmer 1.5s ease infinite;
 }
-.cs-skeleton i:nth-child(1){height:150px}
-.cs-skeleton i:nth-child(2){height:210px}
-.cs-skeleton i:nth-child(3){height:260px}
+
+/* card：中栏那三张大卡的位置。高度错落，看着才像"内容"而不是三根一样的棍。 */
+.cs-skel[data-shape="card"] i:nth-child(3n+1){height:150px}
+.cs-skel[data-shape="card"] i:nth-child(3n+2){height:210px}
+.cs-skel[data-shape="card"] i:nth-child(3n+3){height:260px}
+
+/* rail：左栏导航行，与 .cs-proj-row 同高同圆角，数据到了不会跳版。 */
+.cs-skel[data-shape="rail"]{gap:5px;padding:2px 0}
+.cs-skel[data-shape="rail"] i{height:34px;border-radius:10px}
+/* 每隔几行缩一点宽：剧名长短本来就参差，等宽的一列灰条像进度条不像列表。 */
+.cs-skel[data-shape="rail"] i:nth-child(3n+2){width:76%}
+.cs-skel[data-shape="rail"] i:nth-child(3n+3){width:88%}
+
+/* row：卡片内的列表行（分集、班底），与 .cs-eprow / .cs-char 同高。 */
+.cs-skel[data-shape="row"]{gap:8px}
+.cs-skel[data-shape="row"] i{height:52px;border-radius:10px}
+
+/* line：一行文字的占位，用在标题/说明这种细长的地方。 */
+.cs-skel[data-shape="line"]{gap:7px}
+.cs-skel[data-shape="line"] i{height:13px;border-radius:5px}
+.cs-skel[data-shape="line"] i:nth-child(2n){width:62%}
+
+/* cells：右栏 9:16 缩略格，跟 .cs-cells 用同一套网格，占位不会错位。 */
+.cs-skel[data-shape="cells"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cs-skel[data-shape="cells"] i{height:auto;aspect-ratio:9/16;border-radius:9px}
 
 .cs-empty{
   display:flex;flex-direction:column;align-items:center;gap:8px;
@@ -621,6 +731,42 @@ button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scal
   color:var(--dsw-alias-state-warn-label);font-size:13px;line-height:20px;
 }
 .cs-code{font-family:var(--ds-font-family-code);font-size:12px;word-break:break-all}
+
+/* ══════════════ 首屏：按住「选择工作区」那一下 ══════════════ */
+/* 标记由插件 apply 同步打在 <html> 上，会话就位或三秒兜底后撤掉。为什么要
+   按、为什么用 CSS 而不是插槽组件、为什么必须有兜底，全部见 heroBoot.ts。
+   这里只解释选择器：heroWorkspaceRow / cardWorkspaceTrigger 是官方
+   CSS module 的哈希类名（wSkVaW_… / uV2eYG_…），哈希里保留了源码类名，
+   所以用子串匹配——写死整串会在下次改版时静默失效。 */
+[data-cs-hero-boot] [class*="heroWorkspaceRow"]>button[class*="workspace"]{display:none}
+[data-cs-hero-boot] [class*="heroWorkspaceRow"]::before{
+  content:'';display:block;width:104px;height:22px;border-radius:6px;
+  background:linear-gradient(90deg,var(--cs-skel-base) 25%,var(--cs-skel-shine) 37%,var(--cs-skel-base) 63%);
+  background-size:400% 100%;
+  /* 先什么都不画。绝大多数时候数据在半秒内就到，那时最好的加载指示是**没有
+     加载指示**——闪一下骨架跟闪一下占位一样是闪。拖过 .45s 才算这次是慢的，
+     那时候画出来才是信息而不是噪音。 */
+  opacity:0;
+  animation:cs-shimmer 1.5s ease infinite,cs-hero-boot-in .18s var(--ds-ease-in-out) .45s forwards;
+}
+/* 输入框那句「选择一个工作区开始」同样在撒谎。文字留着（读屏仍拿得到，
+   而且它在语义上没错——只是时机不对），只是不显示。inert 态的输入卡自带
+   cardWorkspaceTrigger 这个类，比匹配文案稳：文案有中英两份，还会随版本改。
+
+   两条声明缺一不可。官方那条规则是
+     .uV2eYG_input::placeholder{color:…;-webkit-text-fill-color:…}
+   而在 Blink 里 -webkit-text-fill-color **压过** color——只写 color:transparent
+   的话 getComputedStyle 会如实报 transparent，但屏幕上那行字纹丝不动。 */
+[data-cs-hero-boot] [class*="cardWorkspaceTrigger"] textarea::placeholder{
+  color:transparent;-webkit-text-fill-color:transparent;
+}
+@keyframes cs-hero-boot-in{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  /* 这条骨架只活几百毫秒，静止就够，不必像 .cs-root 里那样换成呼吸。 */
+  [data-cs-hero-boot] [class*="heroWorkspaceRow"]::before{
+    animation:cs-hero-boot-in .18s linear .45s forwards!important;
+  }
+}
 `
 
 /**

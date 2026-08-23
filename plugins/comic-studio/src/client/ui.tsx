@@ -9,6 +9,7 @@
  */
 import * as React from 'react'
 import { Modal, Button, Toast, IconWarningOutline16 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Spinner } from './Loading.js'
 
 /** 一块带描边的内容卡片。 */
 export function Card({ title, note, actions, children, className }: {
@@ -74,9 +75,12 @@ export function ConfirmDialog({ request, onClose }: { request: ConfirmRequest | 
             variant="primary"
             onClick={() => { void run() }}
             disabled={busy}
+            icon={busy ? <Spinner size={16} /> : undefined}
             className={request.danger === true ? 'cs-btn-confirm-danger' : undefined}
           >
-            {request.confirmLabel ?? '确定'}
+            {/* 只把按钮置灰不够：删一整部剧要连着删剧集、班底、素材记录，
+                期间弹窗完全静止，两颗灰按钮看着像"卡死了"而不是"正在删"。 */}
+            {busy ? '处理中…' : (request.confirmLabel ?? '确定')}
           </Button>
         </>
       }

@@ -28,8 +28,8 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-const IMAGE_MODEL = process.env.ARK_IMAGE_MODEL ?? 'doubao-seedream-5-0-pro-260628'
-const VIDEO_MODEL = process.env.ARK_VIDEO_MODEL ?? 'doubao-seedance-2-5-260628'
+const IMAGE_MODEL = process.env.ARK_IMAGE_MODEL ?? 'doubao-seedream-4-0-250828'
+const VIDEO_MODEL = process.env.ARK_VIDEO_MODEL ?? 'doubao-seedance-2-0-mini-260615'
 
 /** 一个角色的定妆档案。 */
 interface CharacterProfile {

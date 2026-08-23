@@ -18,6 +18,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Card, Field } from './ui.js'
 import { GlyphEye } from './icons.js'
+import { Skeleton, Spinner, Img } from './Loading.js'
 import type { SeriesDraft } from './seriesDraft.js'
 import { autopilotPausedWhere, stageLabel, type AutopilotState } from './autopilotState.js'
 
@@ -35,6 +36,13 @@ export interface EpisodeSummary {
 
 export interface SeriesViewProps {
   draft: SeriesDraft
+  /**
+   * 班底的**生成态**（定妆图出没出、失败原因），按角色名索引。
+   *
+   * 不从 draft 里读：草稿只在播种时更新，定妆图失败后 series 刷新了、草稿还是旧的，
+   * 卡片就一直不显示错误——跟分镜那边 liveById 是同一个坑。
+   */
+  castLive: Map<string, { status?: string; error?: string | null; refUrl?: string | null }>
   episodes: EpisodeSummary[]
   disabled: boolean
   onOpenEpisode(episodeId: string): void
@@ -46,11 +54,16 @@ export interface SeriesViewProps {
   onViewPortrait(name: string, src: string): void
   /** 一条龙进度；用来给分集列表逐行标出"写作中 / 出片中 / 已出片 / 失败"。 */
   auto: AutopilotState | null
+  /** 正在立项（写剧名、主线、班底），几十秒起。 */
+  generating: boolean
+  /** 正在新增一集。 */
+  addBusy: boolean
 }
 
 export function SeriesView({
-  draft, episodes, disabled, onOpenEpisode, onAddEpisode,
+  draft, castLive, episodes, disabled, onOpenEpisode, onAddEpisode,
   requestRemoveEpisode, requestRemoveCastMember, requestRemoveSeries, auto, onViewPortrait,
+  generating, addBusy,
 }: SeriesViewProps) {
   const autoRunning = auto !== null && auto.status === 'running'
   const byIdx = new Map((auto?.episodes ?? []).map((r) => [r.idx, r]))
@@ -83,15 +96,29 @@ export function SeriesView({
           </Button>
         }
       >
+        {/* 立项要几十秒，这段时间里这张卡如果一直写着「还没有班底」，看着
+            就是"点了没反应"。骨架屏在这里的作用不是好看，是把"正在往这里填
+            东西"这件事说出来。 */}
         {draft.cast.length === 0 && (
-          <div className="cs-card-note">还没有班底。在上面写一句话梗概生成剧设定，或手动加一位。</div>
+          generating
+            ? <Skeleton shape="row" rows={3} label="正在生成角色班底" />
+            : <div className="cs-card-note">还没有班底。在上面写一句话梗概生成剧设定，或手动加一位。</div>
         )}
-        {draft.cast.map((c, i) => (
-          <div className="cs-char" key={c.id ?? `new-${i}`}>
+        {draft.cast.map((c, i) => {
+          const live = castLive.get(c.name)
+          const hasFace = c.refUrl != null && c.refUrl !== ''
+          // 「失败」只在**没出图**时才算数：出过图的角色带着旧错误不该显示成红的。
+          const failed = !hasFace && live?.status === 'failed'
+          return (
+          <React.Fragment key={c.id ?? `new-${i}`}>
+          <div className="cs-char">
             {c.refUrl != null && c.refUrl !== '' ? (
               <button type="button" className="cs-char-face cs-char-face-btn" title={`看${c.name}的定妆图`}
                 onClick={() => onViewPortrait(c.name, c.refUrl!)}>
-                <img src={c.refUrl} alt={c.name} />
+                {/* 链接失效时退回名字首字，而不是露一个破图图标——首字兜底
+                    这套本来就有（下面那个分支），只是从没在失败时用上。 */}
+                <Img src={c.refUrl} alt={c.name}
+                  fallback={<span className="cs-char-face">{c.name.slice(0, 1) || '?'}</span>} />
                 <span className="cs-eye"><GlyphEye size={14} /></span>
               </button>
             ) : (
@@ -101,8 +128,8 @@ export function SeriesView({
               onChange={(e) => draft.renameMember(i, e.target.value)} placeholder="角色名" />
             <input className="cs-in cs-char-look" value={c.appearance} disabled={disabled}
               onChange={(e) => draft.setAppearance(i, e.target.value)} placeholder="外形描述：年龄、发型、服装、气质…" />
-            <span className="cs-tag" data-tone={c.refUrl != null && c.refUrl !== '' ? 'ok' : undefined}>
-              {c.refUrl != null && c.refUrl !== '' ? '已定妆' : '待定妆'}
+            <span className="cs-tag" data-tone={hasFace ? 'ok' : failed ? 'err' : undefined}>
+              {hasFace ? '已定妆' : failed ? '定妆失败' : '待定妆'}
             </span>
             <Tooltip label="从班底移除" side="top">
               <button type="button" className="cs-iconbtn cs-btn-danger" disabled={disabled} aria-label="从班底移除"
@@ -111,7 +138,13 @@ export function SeriesView({
               </button>
             </Tooltip>
           </div>
-        ))}
+          {/* 失败原因写全，别只挂在 title 上——用户要照着它改外貌描述。 */}
+          {failed && (live?.error ?? '') !== '' && (
+            <div className="cs-char-err">{live!.error}</div>
+          )}
+          </React.Fragment>
+          )
+        })}
         {draft.cast.length > 0 && (
           <div className="cs-card-note" style={{ marginTop: 8 }}>
             定妆图只出一次，所有剧集共用同一张——这是跨集人物长得一样的前提。
@@ -124,8 +157,9 @@ export function SeriesView({
         title="剧集"
         note={episodes.length > 0 ? `共 ${episodes.length} 集` : undefined}
         actions={
-          <Button size="sm" variant="outline" disabled={disabled} icon={<IconPlusOutline16 size={14} />} onClick={onAddEpisode}>
-            新增一集
+          <Button size="sm" variant="outline" disabled={disabled || addBusy} onClick={onAddEpisode}
+            icon={addBusy ? <Spinner size={14} /> : <IconPlusOutline16 size={14} />}>
+            {addBusy ? '新增中' : '新增一集'}
           </Button>
         }
       >
@@ -153,7 +187,9 @@ export function SeriesView({
           </div>
         )}
         {episodes.length === 0 ? (
-          <div className="cs-card-note">还没有剧集。</div>
+          (generating || addBusy)
+            ? <Skeleton shape="row" rows={2} label={addBusy ? '正在新增剧集' : '正在生成剧集'} />
+            : <div className="cs-card-note">还没有剧集。</div>
         ) : (
           <div className="cs-eplist">
             {episodes.map((e) => (

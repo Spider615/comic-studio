@@ -19,11 +19,18 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StudioApi } from './StudioView.js'
 import type { ConfirmRequest } from './ui.js'
+import { Skeleton, Spinner, LoadError, type AsyncState } from './Loading.js'
 
 export interface ProjectRailProps {
   api: StudioApi
   projects: any[]
+  /** 列表本身的加载态。空数组不足以表达「还在等」和「要不到」，见 Loading.tsx。 */
+  projectsState: AsyncState
+  /** 新增剧集进行中（StudioView 持有，因为菜单和剧集页两个入口共用一把锁）。 */
+  addBusy: boolean
   refresh(): Promise<void>
+  /** 手点重试：与 refresh 不同，它会把列表打回 loading，让骨架重新转起来。 */
+  retry(): void
   projectId: string | null
   episodeId: string | null
   onOpenProject(projectId: string): void
@@ -38,7 +45,7 @@ export interface ProjectRailProps {
 }
 
 export function ProjectRail({
-  api, projects, refresh, projectId, episodeId,
+  api, projects, projectsState, addBusy, refresh, retry, projectId, episodeId,
   onOpenProject, onOpenEpisode, onAddEpisode, onProjectDeleted, requestRemoveEpisode, ask, notify, busy,
 }: ProjectRailProps) {
   // 展开态：默认展开当前项目，其余折叠。用户手动改过的项目记在这里。
@@ -47,11 +54,19 @@ export function ProjectRail({
   // 两者都是 uuid，不会撞。
   const [menuFor, setMenuFor] = React.useState<string | null>(null)
   const [renaming, setRenaming] = React.useState<string | null>(null)
+  // 这三件事都要等一次以上的网络往返，期间界面上一点动静都没有。
+  // creating 锁住 ＋ 按钮（连点会建出一串「新项目」），busyProject 记住
+  // 「哪一部剧正在被复制/改名」，好在那一行上就地转圈，而不是让用户
+  // 对着一个没反应的菜单猜。
+  const [creating, setCreating] = React.useState(false)
+  const [busyProject, setBusyProject] = React.useState<string | null>(null)
 
   const isOpen = (id: string) => overrides[id] ?? id === projectId
   const toggle = (id: string) => setOverrides((o) => ({ ...o, [id]: !isOpen(id) }))
 
   const createProject = async () => {
+    if (creating) return
+    setCreating(true)
     try {
       const created = await api.projectCreate({ title: '新项目' })
       await refresh()
@@ -59,6 +74,7 @@ export function ProjectRail({
       onOpenProject(created.id)
       setRenaming(created.id)
     } catch (e) { notify('新建项目失败：' + String(e), true) }
+    finally { setCreating(false) }
   }
 
   const onMenu = (project: any, id: string) => {
@@ -72,8 +88,12 @@ export function ProjectRail({
     }
     if (id === 'duplicate') {
       void (async () => {
+        // 复制要连着搬整部剧的剧集、班底和素材记录，是这份菜单里最慢的一项。
+        // 不标出来的话，菜单一关界面就完全静止，用户会以为点漏了、再点一次。
+        setBusyProject(project.id)
         try { await api.projectDuplicate({ id: project.id }); await refresh(); notify('已复制整部剧') }
         catch (e) { notify('复制失败：' + String(e), true) }
+        finally { setBusyProject(null) }
       })()
       return
     }
@@ -100,18 +120,30 @@ export function ProjectRail({
       <div className="cs-rail-head">
         <span className="cs-rail-title">剧目</span>
         <Tooltip label="新建一部剧" side="bottom">
-          <button type="button" className="cs-iconbtn" onClick={() => { void createProject() }} aria-label="新建一部剧">
-            <IconProjectAddOutline16 size={16} />
+          <button type="button" className="cs-iconbtn" disabled={creating}
+            onClick={() => { void createProject() }} aria-label="新建一部剧">
+            {creating ? <Spinner size={16} /> : <IconProjectAddOutline16 size={16} />}
           </button>
         </Tooltip>
       </div>
 
-      <div className="cs-rail-list">
-        {projects.length === 0 && (
+      <div className="cs-rail-list" aria-busy={projectsState === 'loading'}>
+        {/* 三态各画各的。原来这里只有一句「还没有剧目」，而它在**首屏必然
+            出现**——projects 初值就是空数组，projectList 却要走一次网络往返。
+            于是每次打开工场，手里有二十部剧的人先被告知一部都没有。 */}
+        {projectsState === 'loading' && <Skeleton shape="rail" rows={4} label="正在加载剧目" />}
+
+        {/* 只有"一部都没拿到"时才整块换成错误卡。刷新失败但手里还有上次的
+            列表时，把能用的列表压掉是净损失——那时 toast 已经报过错了。 */}
+        {projectsState === 'error' && projects.length === 0 && (
+          <LoadError what="剧目列表" onRetry={retry} />
+        )}
+
+        {projectsState === 'ready' && projects.length === 0 && (
           <div className="cs-rail-empty">还没有剧目<br />点右上角 ＋ 建一部</div>
         )}
 
-        {projects.map((project: any) => {
+        {projectsState !== 'loading' && projects.map((project: any) => {
           const eps: any[] = project.episodes ?? []
           const open = isOpen(project.id)
           // 剧名行高亮的是"正在看剧设定页"，不是"这部剧下面有集被选中"——
@@ -142,14 +174,20 @@ export function ProjectRail({
                     onCommit={async (title) => {
                       setRenaming(null)
                       if (title === project.title) return
+                      // 输入框一撤，这一行立刻退回旧标题，要等 refresh 回来才变。
+                      // 中间那一拍看着像"改名没生效"，所以先在行上转个圈。
+                      setBusyProject(project.id)
                       try { await api.projectRename({ id: project.id, title }); await refresh() }
                       catch (e) { notify('改名失败：' + String(e), true) }
+                      finally { setBusyProject(null) }
                     }}
                   />
                 ) : (
                   <>
                     <span className="cs-proj-name" title={project.title}>{project.title}</span>
-                    <span className="cs-proj-count">{eps.length}集</span>
+                    {busyProject === project.id
+                      ? <Spinner size={12} />
+                      : <span className="cs-proj-count">{eps.length}集</span>}
                     <Menu
                       open={menuFor === project.id}
                       portal
@@ -159,8 +197,8 @@ export function ProjectRail({
                       items={[
                         { id: 'series', label: '剧设定' },
                         { id: 'rename', label: '重命名' },
-                        { id: 'episode', label: '新增一集', disabled: busy },
-                        { id: 'duplicate', label: '复制整部剧' },
+                        { id: 'episode', label: '新增一集', disabled: busy || addBusy },
+                        { id: 'duplicate', label: '复制整部剧', disabled: busyProject !== null },
                         { type: 'separator', id: 's1' },
                         { id: 'delete', label: '删除整部剧', danger: true, disabled: busy },
                       ]}
@@ -182,7 +220,13 @@ export function ProjectRail({
 
               {open && (
                 <div className="cs-eps">
-                  {eps.length === 0 && <div className="cs-ep-empty">（还没有剧集）</div>}
+                  {eps.length === 0 && (
+                    addBusy
+                      // 新增一集要等三发请求，这段时间里说「还没有剧集」是在
+                      // 否认用户刚做的事，看着像点击没生效。
+                      ? <Skeleton shape="rail" rows={1} label="正在新增剧集" />
+                      : <div className="cs-ep-empty">（还没有剧集）</div>
+                  )}
                   {eps.map((ep: any) => (
                     <div className="cs-ep-row" key={ep.id} data-active={ep.id === episodeId}>
                       {renaming === ep.id ? (
@@ -193,8 +237,10 @@ export function ProjectRail({
                           onCommit={async (title) => {
                             setRenaming(null)
                             if (title === ep.title) return
+                            setBusyProject(ep.id)
                             try { await api.episodeRename({ id: ep.id, title }); await refresh() }
                             catch (e) { notify('改名失败：' + String(e), true) }
+                            finally { setBusyProject(null) }
                           }}
                         />
                       ) : (
@@ -210,6 +256,7 @@ export function ProjectRail({
                             {/* 这里不放图标：13px 的场记板缩成一团噪点，集号本身就是最好的标识。 */}
                             <span className="cs-ep-idx">{ep.idx}</span>
                             <span className="cs-ep-name">{ep.title || `第${ep.idx}集`}</span>
+                            {busyProject === ep.id && <Spinner size={12} />}
                           </button>
                           <Menu
                             open={menuFor === ep.id}
