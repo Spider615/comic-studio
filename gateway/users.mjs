@@ -100,6 +100,28 @@ export async function isAdmitted(config, sub) {
   return list.has(sub)
 }
 
+/**
+ * 这台部署**知道**的所有邮箱地址：准入名单 ∪ 账号库（设过密码的人）。
+ *
+ * 只有一个用处：管理后台要把 uid 翻回邮箱。uidFor 是单向哈希，翻不回来，
+ * 只能拿已知地址正着算一遍建反查表。
+ *
+ * 两个来源缺一不可：纯用验证码登录、从没设过密码的人**不在** accounts.json
+ * 里（那是 PasswordStore 的库），只在准入名单里；而 openRegistration 开着时
+ * 反过来，人不在名单里，只在账号库里。
+ *
+ * 于是有一类 uid 注定翻不回邮箱：开着开放注册、又只用验证码登录的人。
+ * 管理页对这种 uid 照实显示 uid 本身，不编一个地址出来。
+ */
+export async function knownEmails(config) {
+  const out = new Set(await readAllowlist(config.allowlistPath))
+  try {
+    const parsed = JSON.parse(await readFile(config.accountsFile, 'utf8'))
+    for (const email of Object.keys(parsed?.accounts ?? {})) out.add(email.toLowerCase())
+  } catch { /* 账号库不存在 / 坏了：名单那一半照样能用 */ }
+  return out
+}
+
 /** 名单里有多少人。启动时打一行日志用，顺带提醒名单是空的。 */
 export async function allowlistSize(config) {
   if (config.openRegistration) return Infinity

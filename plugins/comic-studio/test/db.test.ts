@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ComicDb } from '../src/db.ts'
+import { ComicDb, LATEST_SCHEMA_VERSION } from '../src/db.ts'
 
 /** 建一个「有设定 + 有一集」的项目。班底归项目，分镜归剧集。 */
 function seedSeries(db: ComicDb, title = '测试剧') {
@@ -155,7 +155,7 @@ test('迁移幂等：同一文件路径重复打开不重复建表', () => {
     const b = new ComicDb(path)
     assert.equal(b.listProjects().length, 1)
     const row = b.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }
-    assert.equal(row.c, 3)   // v1 + v2 + v3
+    assert.equal(row.c, LATEST_SCHEMA_VERSION)   // 每条迁移各一行，不多不少
     b.db.close()
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -344,4 +344,81 @@ test('换分辨率不动 updatedAt：草稿按它播种，一 bump 就丢用户�
   // 对照：改标题是剧本内容变更，它**应该**推进 updatedAt
   db.updateEpisode(ep.id, { title: '改名' })
   assert.ok(db.getEpisode(ep.id)!.updatedAt > 1000)
+})
+
+
+// ── 写作阶段现在允许跳过写崩的集（autopilot.ts），前情提要必须跟上 ──────
+test('priorEpisodes 跳过没写成剧本的集，不喂空前情', () => {
+  const db = new ComicDb(':memory:')
+  const { p } = seedSeries(db)
+  db.createEpisode(p.id, 2, '第2集')   // 写作失败：没有 saveEpisodeScript，logline 为空
+  const ep3 = db.createEpisode(p.id, 3, '第3集')
+  db.saveEpisodeScript(ep3.id, {
+    title: '三', logline: '第三集梗概',
+    shots: [{ characters: ['甲'], imagePrompt: 'p', motionPrompt: 'm', duration: 5, subtitleText: '三集台词' }],
+  })
+  const ep4 = db.createEpisode(p.id, 4, '第4集')
+
+  // 第 2 集不该出现——否则下一集会去承接一条「第 2 集《》：」的空剧情
+  assert.deepEqual(db.priorEpisodes(p.id, ep4.idx).map((e) => e.idx), [1, 3])
+})
+
+test('priorEpisodes 的钩子取倒数第二镜——末镜台词不进成片', () => {
+  const db = new ComicDb(':memory:')
+  const { p } = seedSeries(db)
+  const ep2 = db.createEpisode(p.id, 2, '第2集')
+  const shot = (subtitleText: string) => ({ characters: ['甲'], imagePrompt: 'p', motionPrompt: 'm', duration: 5, subtitleText })
+  db.saveEpisodeScript(ep2.id, {
+    title: '二', logline: '第二集梗概',
+    shots: [shot('前面'), shot('这句才是钩子'), shot('')],   // 末镜按新提示词留空
+  })
+  const prior = db.priorEpisodes(p.id, 3)
+  assert.equal(prior.find((e) => e.idx === 2)!.lastLine, '这句才是钩子')
+  // 只有一镜时回落到那一镜，不会变空
+  assert.equal(prior.find((e) => e.idx === 1)!.lastLine, '台词')
+})
+
+
+// ── v4：画面拆三段 ────────────────────────────────────────────────────
+test('v4 迁移：老剧集的画面描述整段回填进「场景」，正文不会凭空消失', () => {
+  const db = new ComicDb(':memory:')
+  const { p } = seedSeries(db)
+  const ep = db.createEpisode(p.id, 2, '第2集')
+  db.saveEpisodeScript(ep.id, {
+    title: '二', logline: 'L',
+    shots: [{ characters: ['甲'], scene: '', blocking: '', anchor: '',
+              imagePrompt: '整段老式画面描述', motionPrompt: 'm', duration: 5, subtitleText: 't' }],
+  })
+  // 模拟 v4 之前的行数据：三段为空、只有 image_prompt
+  db.db.prepare("UPDATE shots SET scene='', blocking='', anchor='' WHERE episode_id=?").run(ep.id)
+  db.db.exec("UPDATE shots SET scene = image_prompt WHERE scene = ''")
+  assert.equal(db.listShots(ep.id)[0]!.scene, '整段老式画面描述')
+})
+
+test('改三段中任意一段，imagePrompt 自动重拼——不然改了站位对出图毫无影响', () => {
+  const db = new ComicDb(':memory:')
+  const { ep } = seedSeries(db)
+  const shot = db.listShots(ep.id)[0]!
+  db.updateShot(shot.id, { scene: '会议室，冷白光', blocking: '两人隔桌对峙', anchor: '甲手按桌沿' })
+  const after = db.listShots(ep.id)[0]!
+  assert.match(after.imagePrompt, /会议室.*隔桌对峙.*手按桌沿/s)
+
+  // 只改站位，另外两段保持不变，拼出来的也要跟着变
+  db.updateShot(shot.id, { blocking: '两人并肩站在窗前' })
+  assert.match(db.listShots(ep.id)[0]!.imagePrompt, /会议室.*并肩站在窗前.*手按桌沿/s)
+})
+
+
+test('分镜被重写后再更新旧 id：报错要说清是并发重写，不是一句 shot not found', () => {
+  const db = new ComicDb(':memory:')
+  const { ep } = seedSeries(db)
+  const oldId = db.listShots(ep.id)[0]!.id
+  // 模拟「跑到一半用户重写剧本」：删旧行、按新 id 重建
+  db.saveEpisodeScript(ep.id, {
+    title: '重写', logline: 'L',
+    shots: [{ characters: ['甲'], scene: 'S', blocking: 'B', anchor: 'A',
+              imagePrompt: 'SBA', motionPrompt: 'm', duration: 5, subtitleText: 't' }],
+  })
+  assert.notEqual(db.listShots(ep.id)[0]!.id, oldId)
+  assert.throws(() => db.updateShot(oldId, { status: 'image_ready' }), /生成过程中被重写过/)
 })

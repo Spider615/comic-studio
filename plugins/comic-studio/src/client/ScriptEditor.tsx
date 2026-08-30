@@ -253,10 +253,22 @@ function ShotCard({ index, shot, live, cast, draft, disabled, open, running, onT
               placeholder="这一镜说的话"
               onChange={(e) => draft.patchShot(index, 'subtitleText', e.target.value)} />
           </Field>
-          <Field label="画面描述">
-            <textarea className="cs-in" rows={2} value={shot.imagePrompt} disabled={disabled}
-              placeholder="镜头里看到什么：景别、人物、环境、光线"
-              onChange={(e) => draft.patchShot(index, 'imagePrompt', e.target.value)} />
+          {/* 画面拆成三段：出图吃的是三段拼起来的一句话（服务端现拼），
+              但要改站位就该只改站位那一格，不用在一大段话里翻。 */}
+          <Field label="场景">
+            <textarea className="cs-in" rows={2} value={shot.scene} disabled={disabled}
+              placeholder="地点、时段、光线、关键陈设"
+              onChange={(e) => draft.patchShot(index, 'scene', e.target.value)} />
+          </Field>
+          <Field label="人物站位">
+            <textarea className="cs-in" rows={2} value={shot.blocking} disabled={disabled}
+              placeholder="谁在画框哪一侧、相距多远、朝向、谁在前景谁在纵深处"
+              onChange={(e) => draft.patchShot(index, 'blocking', e.target.value)} />
+          </Field>
+          <Field label="人物与场景">
+            <textarea className="cs-in" rows={2} value={shot.anchor} disabled={disabled}
+              placeholder="把人锚在具体物件上：坐在沙发左端、背抵窗框"
+              onChange={(e) => draft.patchShot(index, 'anchor', e.target.value)} />
           </Field>
           <Field label="运镜 / 动效">
             <textarea className="cs-in" rows={2} value={shot.motionPrompt} disabled={disabled}

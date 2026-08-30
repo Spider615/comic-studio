@@ -179,6 +179,25 @@ export function loadConfig(env = process.env) {
     problems.push(`MENGXU_ACCOUNTS_FILE 不能放在某个用户的 home 里（${accountsFile}）—— 那个目录是那个人 dsh 实例的 $DSH_HOME，实例读得到也改得了`)
   }
 
+  // ── 计量与管理后台 ────────────────────────────────────────────────────
+  const meter = loadMeter(env, problems, usersRoot, accountsFile)
+
+  // ── 工作流资产库（运营端 /ops）────────────────────────────────────────
+  // 跟 accounts.json / meter.db 同目录，同一条理由：这些是**全站共用**的东西，
+  // 落进任何一个人的 home 都只有那个人看得见，而且那个目录是他 dsh 实例的
+  // $DSH_HOME —— 实例读得到也改得了。运营配的出图管线不该由被配置的一方保管。
+  const assets = loadAssets(env, problems, usersRoot, accountsFile)
+
+  // 管理员名单。**默认空 = 谁都进不了 /admin**，跟准入名单一个姿态：
+  // 一个拼错的变量名不该让后台悄悄对所有登录用户开放。地址一律转小写，
+  // 跟 normalizeEmail 保持一致，否则名单里写成大写的人永远进不去。
+  const admins = new Set(
+    optional(env, 'MENGXU_ADMINS', '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+  )
+  for (const address of admins) {
+    if (!looksLikeEmail(address)) problems.push(`MENGXU_ADMINS 里有一项不是合法邮箱：${JSON.stringify(address)}`)
+  }
+
   // ── 透传给每个实例的密钥 ──────────────────────────────────────────────
   // credentials-local 的 env 层优先级**最高**且 writable:false，所以在这里注入
   // 等于：全员共用运营方的 key，用户在 Settings 里既看不到明文也改不掉。
@@ -202,7 +221,36 @@ export function loadConfig(env = process.env) {
     maxInstances, idleTimeoutMs, bootTimeoutMs, portBase,
     allowlistPath, openRegistration,
     passthroughEnv: Object.freeze(passthroughEnv),
+    meter, assets, admins: Object.freeze(admins),
   })
+}
+
+/**
+ * 工作流资产库的位置。
+ *
+ * 跟 loadMeter 用同一条摆放规则和同一条校验：不能落在某个用户的 home 里。
+ * 这里不设 enabled 开关 —— 库是懒建的（第一次有人打开 /ops 才落盘），没人用
+ * 就不会有这个文件，再多一个开关只是多一处能配错的地方。
+ */
+function loadAssets(env, problems, usersRoot, accountsFile) {
+  const home = accountsFile.slice(0, accountsFile.lastIndexOf(sep))
+  const dbPath = resolve(optional(env, 'MENGXU_ASSETS_DB', join(home, 'assets.db')))
+  if (dbPath.startsWith(join(usersRoot, '')) && dbPath.split(sep).length > usersRoot.split(sep).length + 1) {
+    problems.push(`MENGXU_ASSETS_DB 不能放在某个用户的 home 里（${dbPath}）—— 被配置的一方不该握着配置`)
+  }
+
+  // 渲染后端。key 留在网关，跟方舟/DeepSeek 的密钥同一条规矩：不下发给任何
+  // 前端，也不进任何一个用户的 home。没配也能启动——只是 /ops 的试跑点不动，
+  // 缺什么在点下去那一刻才说得清。
+  const runninghub = Object.freeze({
+    apiKey: optional(env, 'MENGXU_RUNNINGHUB_API_KEY', ''),
+    baseUrl: optional(env, 'MENGXU_RUNNINGHUB_BASE', 'https://www.runninghub.cn').replace(/\/+$/, ''),
+  })
+  if (runninghub.baseUrl && !/^https?:\/\//.test(runninghub.baseUrl)) {
+    problems.push(`MENGXU_RUNNINGHUB_BASE 不是合法 URL：${JSON.stringify(runninghub.baseUrl)}`)
+  }
+
+  return Object.freeze({ dbPath, runninghub })
 }
 
 /**
@@ -282,6 +330,69 @@ function loadMailConfig(env, problems, publicOrigin) {
  * 发信口令），不该随手漏进一个会跑 agent 的子进程。加了新的生成能力，
  * 记得往这里加一行。
  */
+/**
+ * 计量那一段的配置。
+ *
+ * ── 开关为什么存在 ────────────────────────────────────────────────────
+ * 计量代理坐在**生成的关键路径上**：所有出图、出片、对话都要穿过它。这种
+ * 位置的东西必须有一条一秒钟能走完的回滚路径。`MENGXU_METER=0` 就是那条：
+ * 关掉之后 supervisor 退回原来的做法（真密钥直接下发给实例），除了不记账，
+ * 行为跟这次改动之前**完全一样**。
+ *
+ * ── 密钥的归属变了 ────────────────────────────────────────────────────
+ * 开着计量时，`ARK_API_KEY` / `DEEPSEEK_API_KEY` 由**网关**持有，实例拿到的
+ * 是一次性的计量 token。这是净收益：原来的做法是把真钥匙塞进每一个会跑
+ * agent、会 spawn ffmpeg 的子进程环境里。
+ */
+function loadMeter(env, problems, usersRoot, accountsFile) {
+  const enabled = optional(env, 'MENGXU_METER', '1') !== '0'
+
+  // 账本和价目表跟 accounts.json 同目录 —— 同一条理由：在所有 home 之外。
+  const home = accountsFile.slice(0, accountsFile.lastIndexOf(sep))
+  const dbPath = resolve(optional(env, 'MENGXU_METER_DB', join(home, 'meter.db')))
+  const pricingFile = resolve(optional(env, 'MENGXU_PRICING_FILE', join(home, 'pricing.json')))
+
+  for (const [name, path] of [['MENGXU_METER_DB', dbPath], ['MENGXU_PRICING_FILE', pricingFile]]) {
+    if (path.startsWith(join(usersRoot, '')) && path.split(sep).length > usersRoot.split(sep).length + 1) {
+      problems.push(`${name} 不能放在某个用户的 home 里（${path}）—— 被计量的一方不该握着账本`)
+    }
+  }
+
+  // 保留期。不设 = 永不清理（账本一行大约 200 字节，一年也不大）。
+  const retentionDays = env.MENGXU_METER_RETENTION_DAYS?.trim()
+    ? integer(env, 'MENGXU_METER_RETENTION_DAYS', 0, problems, { min: 1, max: 3650 })
+    : 0
+
+  // 上游地址。留成可配是为了测试能指向一个假上游，正常部署不用设。
+  const upstreams = {}
+  const arkUpstream = optional(env, 'MENGXU_ARK_UPSTREAM', '')
+  const deepseekUpstream = optional(env, 'MENGXU_DEEPSEEK_UPSTREAM', '')
+  if (arkUpstream) upstreams.ark = arkUpstream.replace(/\/+$/, '')
+  if (deepseekUpstream) upstreams.deepseek = deepseekUpstream.replace(/\/+$/, '')
+
+  /**
+   * 要不要把请求内容的头一小段记进账本。
+   *
+   * 开着（默认）时，账本里会有「这次出的是哪张图」「这次问的是什么」。
+   * 那是「钱花在哪」这个问题的答案里最有用的一半——只有分类的话，一屏
+   * 二十条「分镜图」是分不出彼此的。
+   *
+   * 代价说清楚：摘要里是**用户的提示词**。运营方看自己部署的用量，这在
+   * 大多数场景下是正当的；但如果你的部署对隐私有更硬的要求，设成 0，
+   * 只留用途分类，一个字的内容都不落库。
+   */
+  const summaries = optional(env, 'MENGXU_METER_SUMMARY', '1') !== '0'
+
+  const keys = { ark: optional(env, 'ARK_API_KEY', ''), deepseek: optional(env, 'DEEPSEEK_API_KEY', '') }
+  if (enabled && !keys.ark && !keys.deepseek) {
+    // 不算错误：可能是只跑网关自检、还没配密钥。但要说一声，否则表现成
+    // 用户点生成收到 503 而运营方不知道为什么。
+    console.warn('[gate] 计量已开启但 ARK_API_KEY / DEEPSEEK_API_KEY 都没设 —— 所有生成调用都会被代理挡回 503')
+  }
+
+  return Object.freeze({ enabled, dbPath, pricingFile, retentionDays, summaries, keys: Object.freeze(keys), upstreams: Object.freeze(upstreams) })
+}
+
 export const PASSTHROUGH_ENV_NAMES = [
   'DEEPSEEK_API_KEY',
   'ARK_API_KEY',

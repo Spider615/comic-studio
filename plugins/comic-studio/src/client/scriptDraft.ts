@@ -20,7 +20,12 @@ import * as React from 'react'
 export interface DraftShot {
   id?: string
   characters: string[]
-  imagePrompt: string
+  /** 画面拆三段：场景 / 人物之间的站位 / 人物与场景的锚点。
+   *  出图吃的是三段拼起来的那一句（服务端现拼），这里不存拼好的结果——
+   *  两份会对不上，而对不上的后果是「改了站位却没效果」。 */
+  scene: string
+  blocking: string
+  anchor: string
   motionPrompt: string
   duration: number
   subtitleText: string
@@ -36,7 +41,7 @@ export interface DraftShot {
 export const MIN_SHOTS = 4
 
 const BLANK_SHOT: DraftShot = {
-  characters: [], imagePrompt: '', motionPrompt: '', duration: 5,
+  characters: [], scene: '', blocking: '', anchor: '', motionPrompt: '', duration: 5,
   subtitleText: '', subtitleSize: 15, subtitleColor: '#FFFFFF', status: 'pending',
 }
 
@@ -52,7 +57,9 @@ function normalizeShots(story: any): DraftShot[] {
   return (story?.shots ?? []).map((s: any) => ({
     id: s.id,
     characters: s.characters ?? [],
-    imagePrompt: s.imagePrompt ?? '',
+    scene: s.scene ?? '',
+    blocking: s.blocking ?? '',
+    anchor: s.anchor ?? '',
     motionPrompt: s.motionPrompt ?? '',
     duration: s.duration ?? 5,
     subtitleText: s.subtitleText ?? '',
@@ -69,7 +76,7 @@ function normalizeShots(story: any): DraftShot[] {
 function fingerprint(title: string, logline: string, shots: DraftShot[]): string {
   return JSON.stringify([
     title, logline,
-    shots.map((s) => [s.id ?? '', s.characters, s.imagePrompt, s.motionPrompt, s.duration, s.subtitleText, s.subtitleSize, s.subtitleColor]),
+    shots.map((s) => [s.id ?? '', s.characters, s.scene, s.blocking, s.anchor, s.motionPrompt, s.duration, s.subtitleText, s.subtitleSize, s.subtitleColor]),
   ])
 }
 
@@ -141,7 +148,7 @@ export function useScriptDraft(story: any): ScriptDraft {
       return {
         episode: { title, logline },
         shots: shots.map((s) => ({
-          id: s.id, characters: s.characters, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt,
+          id: s.id, characters: s.characters, scene: s.scene, blocking: s.blocking, anchor: s.anchor, motionPrompt: s.motionPrompt,
           duration: s.duration, subtitleText: s.subtitleText, subtitleSize: s.subtitleSize, subtitleColor: s.subtitleColor,
         })),
       }

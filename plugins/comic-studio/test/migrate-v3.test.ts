@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { ComicDb } from '../src/db.ts'
+import { ComicDb, LATEST_SCHEMA_VERSION } from '../src/db.ts'
 
 /**
  * 手工搭一个 v2 库（还没有 episodes.video_resolution 这一列），用来验证 v3 回填。
@@ -59,13 +59,13 @@ test('v2 → v3：出过片的集回填 1080p，没出过片的才吃 720p 默�
     assert.equal(db.getEpisode('e2')!.videoResolution, '720p')
     assert.equal(db.getEpisode('e3')!.videoResolution, '720p')
     assert.equal(db.getEpisode('e4')!.videoResolution, '720p')
-    assert.equal((db.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v, 3)
+    assert.equal((db.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v, LATEST_SCHEMA_VERSION)
     db.db.close()
 
     // 再开一次不重复迁移，也不把 e1 刷回默认值
     const again = new ComicDb(path)
     assert.equal(again.getEpisode('e1')!.videoResolution, '1080p')
-    assert.equal((again.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }).c, 3)
+    assert.equal((again.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }).c, LATEST_SCHEMA_VERSION)
     again.db.close()
   } finally {
     rmSync(dir, { recursive: true, force: true })

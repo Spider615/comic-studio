@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { ComicDb } from '../src/db.ts'
+import { ComicDb, LATEST_SCHEMA_VERSION } from '../src/db.ts'
 
 /** 手工搭一个 v1 库（剧名/风格词/角色都还挂在剧集上），用来验证 v2 迁移。 */
 function makeV1(path: string) {
@@ -73,11 +73,11 @@ test('v1 → v2：剧名/主线/风格词提到项目，班底跨集合并且保
     assert.equal(db.listCharacters(db.getEpisode('e2')!.projectId).length, 2)
 
     // 迁移版本落到最新，且再开一次不重复迁移
-    assert.equal((db.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v, 3)
+    assert.equal((db.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v, LATEST_SCHEMA_VERSION)
     db.db.close()
     const again = new ComicDb(path)
     assert.equal(again.listCharacters('p1').length, 2)
-    assert.equal((again.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }).c, 3)
+    assert.equal((again.db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get() as { c: number }).c, LATEST_SCHEMA_VERSION)
     again.db.close()
   } finally {
     rmSync(dir, { recursive: true, force: true })

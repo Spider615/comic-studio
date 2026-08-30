@@ -26,6 +26,7 @@ import {
 import { ProjectRail } from './ProjectRail.js'
 import { ScriptEditor } from './ScriptEditor.js'
 import { SeriesView, type EpisodeSummary } from './SeriesView.js'
+import { CanvasView } from './CanvasView.js'
 import { PreviewPane } from './PreviewPane.js'
 import { Skeleton, Spinner, LoadError, type AsyncState } from './Loading.js'
 import { ModeSwitch } from './ModeSwitch.js'
@@ -39,8 +40,8 @@ import { useSeriesDraft } from './seriesDraft.js'
 
 export interface StudioApi {
   envStatus(): Promise<{ arkKey: boolean; ffmpeg: boolean }>
-  projectList(): Promise<{ id: string; title: string; status: string; episodeCount: number; updatedAt: number; episodes: { id: string; idx: number; title: string; status: string }[] }[]>
-  projectCreate(request: { title: string }): Promise<{ id: string; episodeId: string }>
+  projectList(): Promise<{ id: string; title: string; status: string; mode: 'studio' | 'canvas'; episodeCount: number; updatedAt: number; episodes: { id: string; idx: number; title: string; status: string }[] }[]>
+  projectCreate(request: { title: string; mode?: 'studio' | 'canvas' }): Promise<{ id: string; episodeId: string; mode: 'studio' | 'canvas' }>
   projectRename(request: { id: string; title: string }): Promise<null>
   projectDelete(request: { id: string }): Promise<null>
   projectDuplicate(request: { id: string }): Promise<{ id: string }>
@@ -677,6 +678,13 @@ export function StudioView({ api }: { api: StudioApi }) {
 
   const inEpisode = episodeId !== null
   const inProject = projectId !== null
+  /**
+   * 这部剧走哪条生产线。**模式是剧的属性**（见 types.ts 的 ProjectMode），
+   * 不是一个全局开关——所以从项目列表里读，而不是从某个 UI 状态里读。
+   * 列表还没回来时按表单算：表单是绝大多数，而猜错一拍的代价只是多渲染一次。
+   */
+  const projectMode: 'studio' | 'canvas' =
+    projects.find((p: any) => p.id === projectId)?.mode === 'canvas' ? 'canvas' : 'studio'
 
   return (
     <div className="cs-root">
@@ -767,7 +775,26 @@ export function StudioView({ api }: { api: StudioApi }) {
                         : '先立项：定下剧名、全剧主线、统一风格词和角色班底，之后每一集都按它来写。')}
                   </div>
 
-                  {inEpisode ? (
+                  {/* 画布剧走胶片台。**只在进到某一集时分叉**——剧设定页
+                      （剧名/主线/班底）两种模式完全一样，没有分的理由，
+                      多一个分支就多一处会漂的地方。 */}
+                  {inEpisode && projectMode === 'canvas' ? (
+                    storyReady
+                      ? <CanvasView
+                        seriesDraft={seriesDraft}
+                        draft={draft}
+                        episodeIdx={seriesEpisodes.find((e) => e.id === episodeId)?.idx ?? null}
+                        episodeCount={seriesEpisodes.length}
+                        locked={locked}
+                        genBusy={genBusy}
+                        onGenerateScript={requestGenerateEpisode}
+                        onOpenMedia={(src, kind) => openViewer([{ kind, src, title: '产物' }], 0)}
+                      />
+                      : storyState === 'error'
+                        ? <LoadError what="本集分镜" className="cs-empty"
+                          onRetry={() => { if (episodeId !== null) void loadEpisode(episodeId) }} />
+                        : <Skeleton shape="card" label="正在加载本集分镜" />
+                  ) : inEpisode ? (
                     storyReady
                       ? <ScriptEditor
                         draft={draft}
@@ -812,7 +839,36 @@ export function StudioView({ api }: { api: StudioApi }) {
 
               <div className="cs-dock">
                 <div className="cs-dock-inner">
-                  {inEpisode ? (
+                  {inEpisode && projectMode === 'canvas' ? (
+                    /* 画布剧的底栏。
+                     *
+                     * **不能沿用表单那一套**：那里的「生成本集」跑的是方舟流水线
+                     * （doRun → runStart → pipeline.ts → ark-adapter），而画布这条线
+                     * 的引擎是 ComfyUI。0 镜时它恰好是灰的，但剧本一生成就会亮——
+                     * 点下去就在一部画布剧上跑了方舟，产物落在两条线之间，谁也
+                     * 说不清算哪边的。两条线零耦合这件事，要在这种地方守住。
+                     *
+                     * 「清晰度」同理：那是方舟的 720p/1080p 计价档，ComfyUI 那边
+                     * 的分辨率由工作流和意图层的 resolution_tier 决定。 */
+                    <>
+                      <div className="cs-dock-meta" aria-live="polite">
+                        <span>{storyReady ? `${draft.shots.length} 镜` : '载入中…'}</span>
+                        {storyReady && <SaveState dirty={draft.dirty} />}
+                        <span className="cs-dock-msg" title={log}>{log}</span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        onClick={() => { void doSaveEpisode() }}
+                        disabled={locked || saveBusy || !draft.dirty}
+                        title={!draft.dirty ? '没有未保存的改动' : undefined}
+                      >
+                        {saveBusy ? '保存中…' : '保存本集'}
+                      </Button>
+                      <Button variant="primary" disabled title="画布这条线跑在 ComfyUI 上，执行链路还没建">
+                        生成整集
+                      </Button>
+                    </>
+                  ) : inEpisode ? (
                     <>
                       <div className="cs-dock-meta" aria-live="polite">
                         {/* 数据没对齐时不要报数：draft 已经是新一集的空草稿（0 镜），

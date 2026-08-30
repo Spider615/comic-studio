@@ -33,6 +33,12 @@ import {
   parseCookies, setCookie, clearCookie,
 } from './session.mjs'
 import { uidFor, isAdmitted, allowlistSize } from './users.mjs'
+import { MeterStore } from './meter/store.mjs'
+import { loadPricing } from './meter/pricing.mjs'
+import { createMeterProxy, METER_PREFIX } from './meter/proxy.mjs'
+import { createAdmin } from './admin.mjs'
+import { createOps } from './ops.mjs'
+import { createCanvas } from './canvas.mjs'
 
 const HERE = import.meta.dirname
 
@@ -73,6 +79,42 @@ if (mailTestAt >= 0) {
 }
 
 const supervisor = new Supervisor(config)
+
+// ── 计量 ────────────────────────────────────────────────────────────────
+// 关掉时这三样全是 null，/_meter 不挂载、/admin 显示一页说明，supervisor 也
+// 不注 token（实例照旧拿真密钥直连）。见 config.mjs 的 loadMeter。
+const meterStore = config.meter.enabled ? new MeterStore(config.meter.dbPath) : null
+
+/**
+ * 当前价目表。**同步**读取（计量代理在转发路径上调它），所以在后台定时刷新
+ * 到这个变量里，而不是每次去读文件。改价最多 30 秒生效，不用重启。
+ */
+let pricing = await loadPricing(config.meter.pricingFile)
+if (config.meter.enabled) {
+  const reload = async () => { pricing = await loadPricing(config.meter.pricingFile) }
+  setInterval(() => { reload().catch((e) => console.error(`[meter] 价目表重载失败：${e.message}`)) }, 30_000).unref?.()
+}
+const getPricing = () => pricing
+
+const meterProxy = meterStore
+  ? createMeterProxy({
+      store: meterStore,
+      getPricing,
+      resolveUid: (token) => supervisor.resolveMeterUid(token),
+      keys: config.meter.keys,
+      upstreams: config.meter.upstreams,
+      summaries: config.meter.summaries,
+    })
+  : null
+
+const admin = createAdmin({ config, store: meterStore, getPricing })
+
+// 运营端。库是懒建的——没人打开 /ops 就不会落盘，所以这里只是装配，不产生
+// 任何文件句柄。
+const ops = createOps({ config, storePath: config.assets.dbPath })
+
+// 画布。跟 /ops 不同：它对**所有登录用户**开放——这是产品本身，不是后台。
+const canvas = createCanvas({ config, storePath: config.assets.dbPath })
 const codes = new CodeStore(config)
 const passwords = new PasswordStore(config)
 
@@ -666,6 +708,25 @@ async function onRequest(req, res) {
     return
   }
 
+  // 计量代理排在**所有**鉴权之前。它的调用方是网关自己 spawn 的 dsh 实例，
+  // 不是浏览器：没有 cookie、没有 Origin，走不了下面任何一道。身份由
+  // Authorization 里的一次性 token 认定（见 meter/proxy.mjs）。
+  //
+  // 另外钉一道回环围栏：这个端点只服务本机的实例，公网来的请求连试 token 的
+  // 机会都不该有。反代同机部署，所以真实用户的请求对端也是回环——这一道挡的
+  // 是「网关自己被直接暴露到公网」的情形，不是替代 token 校验。
+  if (path === METER_PREFIX || path.startsWith(`${METER_PREFIX}/`)) {
+    if (!LOOPBACK.has(req.socket.remoteAddress ?? '')) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+      res.end('not found')
+      return
+    }
+    if (meterProxy && await meterProxy.handle(req, res, path)) return
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+    res.end('metering is off')
+    return
+  }
+
   // Origin 校验挪到了登录路由**前面**（微信那版是在后面）。理由：现在的登录
   // 是两个 POST，它们本身就是需要防跨站发起的写操作——发验证码会真的发一封
   // 信出去，验码会种 cookie。放在后面等于把这两条漏在防线外。
@@ -691,6 +752,9 @@ async function onRequest(req, res) {
         codes: codes.describe(),
         accounts: await passwords.describe(),
         instances: supervisor.describe(),
+        meter: config.meter.enabled
+          ? { enabled: true, pricing: pricing.version, verified: pricing.verified }
+          : { enabled: false },
       }
       : { ok: true }
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -705,6 +769,23 @@ async function onRequest(req, res) {
   if (path === '/auth/password' && req.method === 'GET') {
     await handlePasswordPage(req, res, url, session)
     return
+  }
+
+  // 用量后台。必须排在下面的实例代理**前面**，否则 /admin 会被当成普通页面
+  // 转给用户自己的 dsh 实例（那边只会回一个 404，看起来像后台没做出来）。
+  // 非管理员一律 404，见 admin.mjs 里为什么不用 403。
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    if (await admin.handle(req, res, url, session)) return
+  }
+
+  // 运营端。同样必须排在实例代理前面，同样对非管理员回 404（见 ops.mjs）。
+  if (path === '/ops' || path.startsWith('/ops/')) {
+    if (await ops.handle(req, res, url, session)) return
+  }
+
+  // 画布。所有登录用户可用。
+  if (path === '/canvas' || path.startsWith('/canvas/')) {
+    if (await canvas.handle(req, res, url, session)) return
   }
 
   // 非幂等的那几条。用 Map 而不是普通对象：`path` 完全由请求方控制，对象查表
@@ -835,6 +916,34 @@ server.listen(config.port, config.host, async () => {
   } else {
     console.log(`[gate] 准入名单 ${size} 人（${config.allowlistPath}）`)
   }
+
+  // 运营端跟计量无关，所以这条不放进下面那个 meter.enabled 分支里。
+  if (config.admins.size > 0) {
+    console.log(`[gate] 运营端 ${config.publicOrigin}/ops （资产库=${config.assets.dbPath}，首次打开才落盘）`)
+  }
+  console.log(`[gate] 画布 ${config.publicOrigin}/canvas （所有登录用户可用）`)
+
+  if (!config.meter.enabled) {
+    console.warn('[gate] ⚠️  MENGXU_METER=0 —— 不记账，/admin 打不开东西，密钥直接下发给实例')
+  } else {
+    console.log(`[gate] 计量已开：账本=${config.meter.dbPath}  价目表=${config.meter.pricingFile}`)
+    if (!pricing.verified) {
+      console.warn(`[gate] ⚠️  价目表「${pricing.version}」未标记 verified —— 用量照记，`
+        + `金额按 0 或未核对的单价算。${pricing.problem ?? ''}`.trim())
+    }
+    if (config.admins.size === 0) {
+      console.warn('[gate] ⚠️  MENGXU_ADMINS 为空 —— /admin 谁都进不去。设成你自己的登录邮箱。')
+    } else {
+      console.log(`[gate] 用量后台 ${config.publicOrigin}/admin （${config.admins.size} 个管理员）`)
+    }
+    // 保留期清理：只在启动时跑一次。什么时候清是运营决定，不该有个定时器
+    // 在后台悄悄删账。
+    if (config.meter.retentionDays > 0 && meterStore) {
+      const cut = Date.now() - config.meter.retentionDays * 86400_000
+      const removed = meterStore.prune(cut)
+      if (removed) console.log(`[gate] 清掉 ${removed} 条超过 ${config.meter.retentionDays} 天的账`)
+    }
+  }
 })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
@@ -842,6 +951,6 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     console.log(`\n[gate] 收到 ${signal}，正在关闭全部实例……`)
     server.close()
     codes.stop()
-    supervisor.shutdown().then(() => process.exit(0), () => process.exit(1))
+    supervisor.shutdown().then(() => { meterStore?.close(); process.exit(0) }, () => process.exit(1))
   })
 }

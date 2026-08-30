@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, MessageSource } from '@deepseek-ai/dsh-llm'
 import type { AgentDefaultModelConfig } from '@deepseek-ai/dsh-agent-default-model'
+import { composeImagePrompt } from './types.ts'
 import type { EpisodeScript, SeriesBible } from './types.js'
 
 /**
@@ -29,14 +30,24 @@ const SERIES_PROMPT = `你是竖屏AI短剧（漫剧）的总编剧。用户给�
 5. characters 是全剧班底，3~6 人，覆盖主角、对手、关键配角。appearance 只写可识别外貌锚点（发型发色、服装颜色、特征物），不写场景动作——它要在每一集里都成立，所以不能带剧情`
 
 const EPISODE_PROMPT = `你是竖屏AI短剧（漫剧）的分集编剧。你会收到一部剧的设定、已经拍过的集数摘要，以及本集的要求。写出**这一集**的分镜。
+
+先理解成片是怎么做出来的——下面几条为什么是硬要求，全在这里：每一镜先出一张静态画面，再由视频模型把**第 N 镜的画面演变成第 N+1 镜的画面**，那几秒就是观众看到的第 N 段。所以相邻两镜差得越少画面越稳，差得越多中间那几秒只能靠模型硬糊。末镜只作为最后一段的终点画面，它自己不生成视频。
+
 严格遵守：
-1. 输出纯 JSON（不要 markdown 代码块），结构：{"title","logline","shots":[{"characters":[],"imagePrompt","motionPrompt","duration","subtitleText"}]}
+1. 输出纯 JSON（不要 markdown 代码块），结构：{"title","logline","shots":[{"characters":[],"scene","blocking","anchor","motionPrompt","duration","subtitleText"}]}
 2. title 是**本集标题**（不是剧名），logline 是本集一句话梗概
-3. 8~12 镜。剧情必须承接前几集的结尾，并在本集末尾留一个让人想看下一集的钩子（最后一集除外）
+3. 8~12 镜。剧情必须承接前几集的结尾，并留一个让人想看下一集的钩子（最后一集除外）；**钩子台词写在倒数第二镜**，不要写在末镜——末镜的台词不会被播出
 4. shots[].characters 只能填**角色班底里已有的名字**，一个字都不能改，也不许新造角色
-5. shots[].imagePrompt 写画面本身（构图/光线/镜头/氛围）+ 用「位置+最显著特征」锚定每个出场角色；不写运镜；**有人物的镜头优先写中景、四分之三侧面或背影，减少正脸大特写**（降低真人照片误判，写实质感不变）
-6. shots[].motionPrompt 写「首帧图中的人物怎么动起来」，自然连贯（用于首尾帧视频插值）
-7. shots[].duration 为 5~9 的整数秒；shots[].subtitleText 为本镜台词或旁白，口语化、有爽感`
+5. **同框有名有姓的人物最多 2 人**。第三个人只能写成背景虚影或剪影，不写进 characters、也不在 imagePrompt 里点名——画面里要定位的人一多，谁站在哪儿就全乱了。**不许为了满足这条而拆镜**，总镜数仍是 8~12
+6. **相邻两镜尽量是同一批人**（characters 完全相同）。人物的进场与离场集中安排，不要每一镜都换人：多一个人或少一个人，那一段必然是糊的
+7. **画面拆成三段写，不要写成一整段**——这三段会按顺序拼起来喂给出图模型，拆开只是为了人能单独改其中一段：
+   · **scene（场景）**：地点、时段、光线、关键陈设。例：「拍卖会前排，暗金色灯光，红丝绒座椅」
+   · **blocking（人物之间的站位）**：谁在画框哪一侧 + **相距多远**（并肩／一臂之内／隔着一张桌子／房间两端）+ **朝向**（面对面／一人背对／同向望向同一处）+ **谁在前景谁在纵深处**。只写「画面左侧／右侧」是不够的：那只说了在画框哪边，没说两人在空间里什么关系，于是每一镜都能自由发挥，相邻两镜就飘
+   · **anchor（人物与场景的关系）**：把人锚在**具体物件**上，不要只说「在房间里」。例：「宋慧珍左手搭在红丝绒椅背上，沈明珠右手按在扶手上」
+8. 三段的共同要求：characters 的数组顺序就是画面从左到右的顺序，blocking 必须按同样顺序点名；**有人物的镜头优先写中景、四分之三侧面或背影，减少正脸大特写**（降低真人照片误判，写实质感不变）；不写运镜（那是 motionPrompt 的事）；相邻两镜的场景与空间关系**不要突变**——上一镜隔着桌子对峙，下一镜不要变成并肩看窗外。三段合计控制在 150 字以内
+9. shots[].motionPrompt 写「从**本镜画面**过渡到**下一镜画面**的这几秒里，人物和镜头怎么动」，要含一个运镜动作（推/拉/摇/移/跟/环绕）加一个连贯的人物动作。例：「镜头缓推，她放下环抱的双手、转身走向他」
+10. **末镜例外**：它不生成视频段，所以末镜的 motionPrompt 和 subtitleText 都填空字符串 ""
+11. shots[].duration 为 5~9 的整数秒；shots[].subtitleText 为本镜台词或旁白，口语化、有爽感`
 
 export type SeriesGenResult = { ok: true; bible: SeriesBible } | { ok: false; error: string }
 export type EpisodeGenResult = { ok: true; script: EpisodeScript } | { ok: false; error: string }
@@ -172,6 +183,11 @@ export function buildEpisodePrompt(input: EpisodeContext): string {
   return [
     `【剧名】${bible.title}`,
     `【全剧主线】${bible.synopsis}`,
+    // 画风词本来就在 bible 里、两个调用方也都传了，却一直没拼进提示词——于是从第 2 集起
+    // 模型只能从剧名和主线里猜题材，分镜写不出该题材该有的动作与场景，题材味只在出图那一刻
+    // 才被 ark-adapter 前置的 stylePrefix 补上。这里补回来，并说明它的用途，免得模型
+    // 把画风词重复抄进 imagePrompt（出图时会自动前置，抄进去等于加倍）。
+    `【全片统一画风】${bible.stylePrefix}\n（出图时会自动前置到每一镜，**不要**再抄进 imagePrompt；它在这里只用于让你把握题材基调与场景选择）`,
     `【角色班底】\n${cast}`,
     `【前情提要】\n${history}`,
     `【本集】第 ${idx} 集`,
@@ -201,11 +217,20 @@ export function parseSeriesBible(text: string): SeriesBible {
  */
 export function parseEpisodeScript(text: string, castNames: string[] = []): EpisodeScript {
   const data = extractJson(text)
-  if (!Array.isArray(data.shots) || data.shots.length < 4 || data.shots.length > 13) throw new Error('分镜数须在 4~13 之间')
+  if (!Array.isArray(data.shots) || data.shots.length < 8 || data.shots.length > 13) throw new Error('分镜数须在 8~13 之间')
   const cast = new Set(castNames)
   for (let i = 0; i < data.shots.length; i++) {
     const s = data.shots[i]
-    if (typeof s.imagePrompt !== 'string' || typeof s.motionPrompt !== 'string' || typeof s.subtitleText !== 'string') throw new Error(`第 ${i + 1} 镜字段缺失（需要 imagePrompt/motionPrompt/subtitleText 字符串）`)
+    if (typeof s.motionPrompt !== 'string' || typeof s.subtitleText !== 'string') throw new Error(`第 ${i + 1} 镜字段缺失（需要 motionPrompt/subtitleText 字符串）`)
+    // 三段是新格式。模型偶尔会退回老格式只吐一个 imagePrompt——**收下它，别整集判死**：
+    // 写作阶段崩一集的代价远大于「这一集三段没分开」，整段落进 scene 一样能出图。
+    const hasParts = typeof s.scene === 'string' || typeof s.blocking === 'string' || typeof s.anchor === 'string'
+    if (!hasParts && typeof s.imagePrompt !== 'string') throw new Error(`第 ${i + 1} 镜缺少画面描述（需要 scene/blocking/anchor 三段，或退而求其次给一个 imagePrompt）`)
+    s.scene = typeof s.scene === 'string' ? s.scene : (hasParts ? '' : String(s.imagePrompt))
+    s.blocking = typeof s.blocking === 'string' ? s.blocking : ''
+    s.anchor = typeof s.anchor === 'string' ? s.anchor : ''
+    s.imagePrompt = composeImagePrompt(s)
+    if (s.imagePrompt.trim() === '') throw new Error(`第 ${i + 1} 镜的画面描述是空的`)
     if (typeof s.duration !== 'number' || s.duration < 1 || s.duration > 30) throw new Error(`第 ${i + 1} 镜时长非法：${s.duration}`)
     if (!Array.isArray(s.characters)) throw new Error(`第 ${i + 1} 镜 characters 缺失`)
     if (cast.size > 0) {

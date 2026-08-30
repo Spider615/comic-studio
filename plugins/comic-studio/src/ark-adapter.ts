@@ -109,7 +109,12 @@ export function explainPortraitError(name: string, msg: string): string {
   return `角色「${name}」的定妆图生成失败：${msg}`
 }
 
-export type VideoSubmitResult = { ok: true; taskId: string } | { ok: false; error: string }
+/**
+ * 失败分支带风控标志，形状跟 VideoWaitResult 的失败分支**刻意一致**：
+ * 同一批风控码既可能在提交时当场 HTTP 400 打回，也可能等任务跑完才报，
+ * 上层的自愈逻辑必须能一视同仁地接住两者（见 pipeline.ts 视频段）。
+ */
+export type VideoSubmitResult = { ok: true; taskId: string } | VideoFailure
 
 /**
  * 提交一段分镜视频。
@@ -123,7 +128,7 @@ export async function submitShotVideo(ctx: Context, firstFrameUrl: string, lastF
   try {
     const id = await arkClient(ctx).submitVideoTask({ model: VIDEO_MODEL, prompt: motionPrompt, firstFrameUrl, lastFrameUrl, duration, resolution, generateAudio: true }, signal)
     return { ok: true, taskId: id }
-  } catch (e) { return { ok: false, error: explainVideoError((e as Error).message) } }
+  } catch (e) { return videoFailure((e as Error).message) }
 }
 
 /**
@@ -149,7 +154,28 @@ export function explainVideoError(msg: string): string {
   return msg
 }
 
-export type VideoWaitResult = { ok: true; videoUrl: string; requestedDuration?: number; seed?: number } | { ok: false; error: string; policyViolation?: boolean; imagePolicyViolation?: boolean }
+/** 两类风控失败：policyViolation = 文字触发（软化运镜可救）；
+ *  imagePolicyViolation = 首尾帧图被判真人照片（只能换画风重出图）。 */
+export interface VideoFailure { ok: false; error: string; policyViolation?: boolean; imagePolicyViolation?: boolean }
+
+/**
+ * 把上游错误翻译成失败结果：可读文案 + 两类风控标志。
+ *
+ * 提交期和等待期共用这一份判别。分开写过一次，结果提交期只回了 error、
+ * 没回标志，而自愈只认标志——于是"改画风重出图"那条路在**提交即被拒**
+ * 的情况下永远走不到，尽管 explainVideoError 已经向用户承诺了它会发生。
+ */
+export function videoFailure(msg: string): VideoFailure {
+  const imagePolicyViolation = isRealPersonRejection(msg)
+  return {
+    ok: false,
+    error: explainVideoError(msg),
+    policyViolation: !imagePolicyViolation && /SensitiveContentDetected|PolicyViolation/i.test(msg),
+    imagePolicyViolation,
+  }
+}
+
+export type VideoWaitResult = { ok: true; videoUrl: string; requestedDuration?: number; seed?: number } | VideoFailure
 
 export async function waitShotVideo(ctx: Context, taskId: string, timeoutMs: number, signal?: AbortSignal): Promise<VideoWaitResult> {
   try {
@@ -157,14 +183,7 @@ export async function waitShotVideo(ctx: Context, taskId: string, timeoutMs: num
     if (!t.videoUrl) return { ok: false, error: '无视频地址' }
     return { ok: true, videoUrl: t.videoUrl, requestedDuration: t.requestedDuration, seed: t.seed }
   } catch (e) {
-    const msg = (e as Error).message
-    const imagePolicyViolation = isRealPersonRejection(msg)
-    return {
-      ok: false,
-      error: explainVideoError(msg),
-      policyViolation: !imagePolicyViolation && /SensitiveContentDetected|PolicyViolation/i.test(msg),
-      imagePolicyViolation,
-    }
+    return videoFailure((e as Error).message)
   }
 }
 

@@ -112,6 +112,7 @@ export class ArkClient {
      */
     referenceImageUrls?: string[]
     size?: string
+    /** 仅支持它的模型（seedream 5.0+）才能传；不传就不发这个字段。 */
     outputFormat?: string
     watermark?: boolean
     signal?: AbortSignal
@@ -121,10 +122,16 @@ export class ArkClient {
       model: opts.model,
       prompt: opts.prompt,
       size: opts.size ?? '2K',
-      output_format: opts.outputFormat ?? 'png',
       // ⚠️ 默认是**加水印**的，漏传这个字段成片右下角会有「AI生成」角标。
       watermark: opts.watermark ?? false,
     }
+    // 只在调用方显式指定时才发。写死一个默认值会把模型锁死：
+    // seedream 5.0 才有 output_format，4.0 只认 response_format，无条件带上
+    // 整条请求直接被打回（HTTP 400 InvalidParameter: the parameter
+    // `output_format` is not supported by the current model）——换代一次就踩一次。
+    // 不传时方舟默认返回 url，正是下面要的；若哪个模型默认返 base64，
+    // 下面那条兜底会把「该改哪个字段」直接说出来。
+    if (opts.outputFormat) body.output_format = opts.outputFormat
     if (refs.length === 1) body.image = refs[0]
     else if (refs.length > 1) body.image = refs
 

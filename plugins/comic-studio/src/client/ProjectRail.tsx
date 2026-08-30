@@ -20,6 +20,7 @@ import {
 import type { StudioApi } from './StudioView.js'
 import type { ConfirmRequest } from './ui.js'
 import { Skeleton, Spinner, LoadError, type AsyncState } from './Loading.js'
+import { ModePicker } from './ModePicker.js'
 
 export interface ProjectRailProps {
   api: StudioApi
@@ -59,16 +60,24 @@ export function ProjectRail({
   // 「哪一部剧正在被复制/改名」，好在那一行上就地转圈，而不是让用户
   // 对着一个没反应的菜单猜。
   const [creating, setCreating] = React.useState(false)
+  /**
+   * ＋ 不再直接建剧，先问一句「哪种」。
+   *
+   * 模式是**剧的属性、建完不可改**（见 types.ts 的 ProjectMode），所以这个
+   * 选择只有这一次机会。直接建再让人去改，是给一个不存在的后悔药。
+   */
+  const [picking, setPicking] = React.useState(false)
   const [busyProject, setBusyProject] = React.useState<string | null>(null)
 
   const isOpen = (id: string) => overrides[id] ?? id === projectId
   const toggle = (id: string) => setOverrides((o) => ({ ...o, [id]: !isOpen(id) }))
 
-  const createProject = async () => {
+  const createProject = async (mode: 'studio' | 'canvas') => {
     if (creating) return
+    setPicking(false)
     setCreating(true)
     try {
-      const created = await api.projectCreate({ title: '新项目' })
+      const created = await api.projectCreate({ title: '新项目', mode })
       await refresh()
       setOverrides((o) => ({ ...o, [created.id]: true }))
       onOpenProject(created.id)
@@ -117,11 +126,12 @@ export function ProjectRail({
 
   return (
     <aside className="cs-rail">
+      {picking && <ModePicker onPick={(m) => { void createProject(m) }} onCancel={() => setPicking(false)} />}
       <div className="cs-rail-head">
         <span className="cs-rail-title">剧目</span>
         <Tooltip label="新建一部剧" side="bottom">
           <button type="button" className="cs-iconbtn" disabled={creating}
-            onClick={() => { void createProject() }} aria-label="新建一部剧">
+            onClick={() => setPicking(true)} aria-label="新建一部剧">
             {creating ? <Spinner size={16} /> : <IconProjectAddOutline16 size={16} />}
           </button>
         </Tooltip>
@@ -185,6 +195,12 @@ export function ProjectRail({
                 ) : (
                   <>
                     <span className="cs-proj-name" title={project.title}>{project.title}</span>
+                    {/* 点进去是表单还是画布，列表上就该看得出来——不然两种剧混在
+                        一起，只能靠点开才知道。表单式不挂标：它是绝大多数，
+                        给每一行都挂个「工场」只是噪声。 */}
+                    {project.mode === 'canvas' && (
+                      <span className="cs-proj-mode" title="画布模式 · ComfyUI">画布</span>
+                    )}
                     {busyProject === project.id
                       ? <Spinner size={12} />
                       : <span className="cs-proj-count">{eps.length}集</span>}

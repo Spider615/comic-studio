@@ -16,11 +16,15 @@
  *       既烧积分又破坏跨集一致性。何况出图/出片本身就限流。
  *
  * ── 失败策略 ────────────────────────────────────────────────────
- * 剧本阶段遇错即停：后面的集会拿着一个空洞的前情去编，越编越偏。
- * 出片阶段单集失败**不阻断**后面的集：第 3 集被风控拒了，不该连累第 4~10
- * 集整夜白等；那一集的失败落在它自己的 run 里，回头单独重试即可。
- * 但**连续两集**都挂通常是系统性问题（key 失效、ffmpeg 没了、余额耗尽），
- * 这时候继续跑只是烧钱，所以踩到就停。
+ * 两个阶段同一个口径：单集失败**不阻断**后面的集，**连续两集**才停。
+ * 连挂两集通常是系统性问题（key 失效、ffmpeg 没了、余额耗尽、模型格式崩），
+ * 这时候继续跑只是烧钱；单集失败则落在它自己那一行上，回头单独重试即可。
+ *
+ * 写作阶段原先是「遇错即停」，理由是后面的集会拿着空洞的前情越编越偏。但那个
+ * 代价是**一集写崩、十二集一个成片都拿不到**——而写作恰恰是格式最容易崩的一步
+ * （请求侧没有 JSON 模式，全靠提示词自觉）。失败率最高的阶段配上零容忍，方向是反的。
+ * 现在跳过写崩的那一集接着写：连续性会缺一环，但 priorEpisodes 已经把没写成的集
+ * 滤掉了，不会喂一条「第 3 集《》：」的空前情进去，比整条作废划算得多。
  *
  * ── 暂停 / 取消 / 继续 ──────────────────────────────────────────
  * 编排器自己持有一个 runControl 句柄，出片时**另外**为每一集建一个 run 行
@@ -43,6 +47,9 @@ import { beginRun, endRun, requestStop, isActive, checkpoint, RunAborted } from 
 
 /** 出片阶段连续挂几集就判定为系统性故障并停下。 */
 const MAX_CONSECUTIVE_MEDIA_FAILURES = 2
+
+/** 写作阶段同上。跟出片用同一个口径——见文件头「失败策略」。 */
+const MAX_CONSECUTIVE_SCRIPT_FAILURES = 2
 
 /** 与 pipeline.ts 的下限一致：少于这些镜头拼不出一集。 */
 const MIN_SHOTS = 4
@@ -213,6 +220,7 @@ export function startAutopilot(ctx: Context, db: ComicDb, projectId: string, pla
     try {
       // ── 阶段一：逐集写剧本（遇错即停）──────────────────────────
       state.phase = 'script'
+      let scriptFailures = 0
       for (const t of targets) {
         if (!t.writeScript) continue
         checkpoint(h)
@@ -241,8 +249,14 @@ export function startAutopilot(ctx: Context, db: ComicDb, projectId: string, pla
           checkpoint(h)
           at(t.idx).script = 'failed'
           at(t.idx).note = r.error
-          throw new Error(`第 ${t.idx} 集写作失败：${r.error}`)
+          state.failed += 1
+          scriptFailures += 1
+          if (scriptFailures >= MAX_CONSECUTIVE_SCRIPT_FAILURES) {
+            throw new Error(`连续 ${scriptFailures} 集写作失败，已停下——通常是共同原因（模型输出格式、额度、网络），逐集重试只会继续烧。最后一次：${r.error}`)
+          }
+          continue
         }
+        scriptFailures = 0
         db.saveEpisodeScript(t.id, r.script)
         db.updateEpisode(t.id, { status: 'storyboard_ready' })
         at(t.idx).script = 'done'
