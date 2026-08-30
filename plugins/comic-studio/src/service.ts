@@ -10,8 +10,9 @@ import { beginRun, endRun, requestStop, isActive, RunAborted } from './runContro
 import { getAutopilotState, resumeAutopilot, startAutopilot, stopAutopilot, whenAutopilotSettled, type AutopilotScope, type AutopilotState } from './autopilot.js'
 import { renderAutopilotReport, renderRunReport } from './report.js'
 import { autopilotKey, runKey, startStudioJob, waitStudioJob, watchStudioJob, type AgentLike, type StudioWaitResult } from './jobs.js'
-import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, ShotRow } from './types.js'
-import { isVideoResolution } from './types.js'
+import { composeImagePrompt } from './types.ts'
+import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectMode, ProjectRow, RunRow, ShotRow } from './types.js'
+import { isProjectMode, isVideoResolution } from './types.js'
 
 /**
  * Comic-studio (AI 漫剧) platform service.
@@ -45,24 +46,34 @@ export class ComicStudioService extends TypertRemoteService {
   }
 
   @Remote('projectList')
-  async projectList(): Promise<{ id: string; title: string; status: string; episodeCount: number; updatedAt: number; episodes: { id: string; idx: number; title: string; status: string }[] }[]> {
+  async projectList(): Promise<{ id: string; title: string; status: string; mode: ProjectMode; episodeCount: number; updatedAt: number; episodes: { id: string; idx: number; title: string; status: string }[] }[]> {
     return this.db.listProjects().map((p) => ({
       id: p.id,
       title: p.title,
       status: p.status,
+      // 剧目树要按它给每一行挂标：点进去是表单还是画布，列表上就该看得出来。
+      mode: p.mode,
       episodeCount: this.db.listEpisodes(p.id).length,
       updatedAt: p.updatedAt,
       episodes: this.db.listEpisodes(p.id).map((e) => ({ id: e.id, idx: e.idx, title: e.title, status: e.status })),
     }))
   }
 
+  /**
+   * 建一部剧。`mode` 决定它走哪条生产线，**建完不可改**（见 types.ts 的 ProjectMode）。
+   *
+   * 不认识的 mode 一律落回 'studio' 而不是抛错：这个值来自前端，
+   * 而「新建项目失败」对用户是个没有下一步的死胡同。落回默认至少他拿到一部
+   * 能用的剧，模式不对可以删了重建。
+   */
   @Remote('projectCreate')
-  async projectCreate(request: { title: string }): Promise<{ id: string; episodeId: string }> {
-    const p = this.db.createProject(request.title || '未命名项目')
+  async projectCreate(request: { title: string; mode?: string }): Promise<{ id: string; episodeId: string; mode: ProjectMode }> {
+    const mode: ProjectMode = isProjectMode(request.mode) ? request.mode : 'studio'
+    const p = this.db.createProject(request.title || '未命名项目', mode)
     // 标题留空：它是"这一集叫什么"，不是集号。空标题时界面按 idx 显示
     // 「第N集」，删集重排后永远对得上，不会出现"第 2 集"标题写着"第3集"。
     const ep = this.db.createEpisode(p.id, 1, '')
-    return { id: p.id, episodeId: ep.id }
+    return { id: p.id, episodeId: ep.id, mode }
   }
 
   @Remote('projectRename')
@@ -317,9 +328,29 @@ export class ComicStudioService extends TypertRemoteService {
    * 保住「一句话 → 一集」的一步到位手感。
    */
   @Remote('episodeScriptGenerate')
+  /**
+   * 这一集正在出片时，任何**改动分镜**的写入都必须让开。
+   *
+   * 不拦的后果是流水线在自己脚下被抽走地板：saveEpisodeScript 会
+   * `DELETE FROM shots` 再用**新 id** 重建，而跑着的 runPipeline 手里攥的是
+   * 一批旧 ShotRow——出完图去写结果时 updateShot 找不到那一行，整集以
+   * 一句莫名其妙的「shot not found」失败，而且前面出的图全白花。
+   * （线上实测：run 00:09:45 开跑、00:12:23 用户重写剧本、00:12:45 报错。）
+   *
+   * 改分辨率和单集生成本来就有这道守卫（见 episodeSetResolution / runStart），
+   * 唯独写剧本与存分镜这两条漏了——而它们恰恰是唯一会删行的路径。
+   */
+  private assertNotGenerating(episodeId: string, action: string): void {
+    const running = this.db.latestRun(episodeId)
+    if (running && running.status === 'running' && isActive(running.id)) {
+      throw new Error(`该集正在生成中，先暂停或取消再${action}——生成过程中改分镜会让正在跑的那一轮作废，前面出的图也白花。`)
+    }
+  }
+
   async episodeScriptGenerate(request: { episodeId: string; hint: string }, signal?: AbortSignal): Promise<EpisodeGenResult & { bibleCreated?: boolean }> {
     const episode = this.db.getEpisode(request.episodeId)
     if (!episode) throw new Error(`剧集不存在：${request.episodeId}`)
+    this.assertNotGenerating(request.episodeId, '重写本集')
     let project = this.db.getProject(episode.projectId)
     if (!project) throw new Error(`项目不存在：${episode.projectId}`)
 
@@ -373,7 +404,8 @@ export class ComicStudioService extends TypertRemoteService {
 
   /** 只存本集的东西：本集标题/梗概 + 分镜。剧名、风格词、班底归 projectSave。 */
   @Remote('episodeStoryboardSave')
-  async episodeStoryboardSave(request: { episodeId: string; episode: { title?: string; logline?: string }; shots: { id?: string; subtitleText: string; subtitleSize: number; subtitleColor: string; duration: number; imagePrompt: string; motionPrompt: string; characters: string[] }[] }): Promise<null> {
+  async episodeStoryboardSave(request: { episodeId: string; episode: { title?: string; logline?: string }; shots: { id?: string; subtitleText: string; subtitleSize: number; subtitleColor: string; duration: number; scene: string; blocking: string; anchor: string; motionPrompt: string; characters: string[] }[] }): Promise<null> {
+    this.assertNotGenerating(request.episodeId, '保存分镜')
     const meta = request.episode
     if (meta) {
       this.db.updateEpisode(request.episodeId, {
@@ -407,7 +439,11 @@ export class ComicStudioService extends TypertRemoteService {
         const id = randomUUID()
         this.db.insertShot({
           id, episodeId: request.episodeId, idx: i + 1,
-          characters: s.characters, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt,
+          characters: s.characters,
+          // 三段是事实来源，imagePrompt 一律现拼——客户端根本不送它，
+          // 免得出现「库里的 imagePrompt 和三段对不上、改了站位却没效果」。
+          scene: s.scene, blocking: s.blocking, anchor: s.anchor,
+          imagePrompt: composeImagePrompt(s), motionPrompt: s.motionPrompt,
           duration: s.duration, subtitleText: s.subtitleText, subtitleSize: s.subtitleSize, subtitleColor: s.subtitleColor,
           imageUrl: null, videoUrl: null, videoActualDuration: null,
           status: 'pending', error: null, retryCount: 0, seed: null,

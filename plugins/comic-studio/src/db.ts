@@ -3,8 +3,8 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
-import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectRow, RunRow, SeriesBible, ShotRow, VideoResolution } from './types.js'
-import { DEFAULT_VIDEO_RESOLUTION, isVideoResolution } from './types.ts'
+import type { CharacterRow, DeliverableRow, EpisodeRow, EpisodeScript, ProjectMode, ProjectRow, RunRow, SeriesBible, ShotRow, VideoResolution } from './types.js'
+import { composeImagePrompt, DEFAULT_VIDEO_RESOLUTION, isVideoResolution } from './types.ts'
 
 const SCHEMA_V1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied_at INT NOT NULL);
@@ -50,6 +50,45 @@ CREATE UNIQUE INDEX idx_characters_project_name ON characters_v2(project_id, nam
  * 标成 720p，用户下一次 runResume 续跑就正好踩中上面那个坑。所以凡是已经
  * 出过视频段的集一律回填 '1080p'，只有没出过片的才吃新默认值。
  */
+const SCHEMA_V4 = `
+ALTER TABLE shots ADD COLUMN scene TEXT NOT NULL DEFAULT '';
+ALTER TABLE shots ADD COLUMN blocking TEXT NOT NULL DEFAULT '';
+ALTER TABLE shots ADD COLUMN anchor TEXT NOT NULL DEFAULT '';
+-- 老数据整段回填进「场景」：三段是新的事实来源，image_prompt 变成它们的投影，
+-- 不回填的话老剧集打开会是三个空框、正文凭空消失。分不开就分不开，至少不丢。
+UPDATE shots SET scene = image_prompt WHERE scene = '';
+`
+
+/**
+ * v5：一部剧生下来是哪种，就一直是哪种。
+ *
+ * `mode` 记的是这部剧用哪条生产线做：
+ *   'studio' —— 表单式短剧工场，方舟（Seedream + Seedance）。**现有的全部剧**。
+ *   'canvas' —— 节点画布，全程 ComfyUI（经 RunningHub）。
+ *
+ * ── 为什么挂在项目上，而不是做成一个全局开关 ──────────────────────────
+ * 两条线的数据形状、执行引擎、失败模式都不一样，一部剧中途换线等于把已有的
+ * 定妆图和分镜全作废。做成全局开关的话，"我现在处在哪条线上"就成了一个用户
+ * 要自己记住的隐藏状态——而他记错的表现是点了生成之后产物不知道去了哪。
+ * 挂在项目上，这个问题就不存在：点开哪部剧，就是哪条线。
+ *
+ * ── 为什么默认 'studio' 而不是留空 ────────────────────────────────────
+ * 这一列加上去之前的每一部剧都是表单式的，这是**事实**不是猜测。留空再让读取
+ * 侧兜底，等于把同一个事实写在两处，而其中一处迟早会漏。
+ */
+const SCHEMA_V5 = `
+ALTER TABLE projects ADD COLUMN mode TEXT NOT NULL DEFAULT 'studio';
+`
+
+/**
+ * 当前最高迁移版本。**加迁移时改这一处**，回归自己会跟上。
+ *
+ * 以前三份测试各自硬写着 `4`，于是每加一条迁移就有三个用例变红——红的原因
+ * 跟被改的东西毫无关系，纯粹是"版本号前进了"。那种红看多了就会被当成噪声
+ * 顺手改掉，而真正该被这几条测试拦住的东西（迁移没跑、跑了两遍）就此失守。
+ */
+export const LATEST_SCHEMA_VERSION = 5
+
 const SCHEMA_V3 = `
 ALTER TABLE episodes ADD COLUMN video_resolution TEXT NOT NULL DEFAULT '720p';
 UPDATE episodes SET video_resolution = '1080p' WHERE id IN (
@@ -60,8 +99,17 @@ UPDATE episodes SET video_resolution = '1080p' WHERE id IN (
 // SQLite 行字段是 snake_case，接口是 camelCase；所有 SELECT 返回处都要经过这些映射函数。
 type RawRow = Record<string, any>
 
+/**
+ * `mode` 这里内联判定，不调 types.ts 的 isProjectMode —— 那是个**值导入**，
+ * 而本文件对 types.js 只有 type-only 导入（会被 --experimental-strip-types
+ * 整行擦掉）。加一条值导入会让 `npm test` 直接 ERR_MODULE_NOT_FOUND：
+ * src/ 下只有 types.ts，没有 types.js。
+ *
+ * 判据写成「不是 canvas 就是 studio」而不是查表，跟 SCHEMA_V5 的
+ * `DEFAULT 'studio'` 是同一句话：这一列加上去之前的每一部剧都是表单式的。
+ */
 function mapProjectRow(r: RawRow): ProjectRow {
-  return { id: r.id, title: r.title, synopsis: r.synopsis ?? '', stylePrefix: r.style_prefix ?? '', coverShotId: r.cover_shot_id, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at }
+  return { id: r.id, title: r.title, synopsis: r.synopsis ?? '', stylePrefix: r.style_prefix ?? '', coverShotId: r.cover_shot_id, status: r.status, mode: r.mode === 'canvas' ? 'canvas' : 'studio', createdAt: r.created_at, updatedAt: r.updated_at }
 }
 
 function mapEpisodeRow(r: RawRow): EpisodeRow {
@@ -77,6 +125,7 @@ function mapCharacterRow(r: RawRow): CharacterRow {
 function mapShotRow(r: RawRow): ShotRow {
   return {
     id: r.id, episodeId: r.episode_id, idx: r.idx, characters: JSON.parse(r.characters) as string[],
+    scene: r.scene ?? '', blocking: r.blocking ?? '', anchor: r.anchor ?? '',
     imagePrompt: r.image_prompt, motionPrompt: r.motion_prompt, duration: r.duration,
     subtitleText: r.subtitle_text, subtitleSize: r.subtitle_size, subtitleColor: r.subtitle_color,
     imageUrl: r.image_url, videoUrl: r.video_url, videoActualDuration: r.video_actual_duration,
@@ -132,6 +181,20 @@ export class ComicDb {
         this.db.exec('COMMIT')
       } catch (e) { this.db.exec('ROLLBACK'); throw e }
     }
+    if (current < 4) {
+      this.db.exec('BEGIN'); try {
+        this.db.exec(SCHEMA_V4)
+        this.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (4, ?)').run(Date.now())
+        this.db.exec('COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    }
+    if (current < 5) {
+      this.db.exec('BEGIN'); try {
+        this.db.exec(SCHEMA_V5)
+        this.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (5, ?)').run(Date.now())
+        this.db.exec('COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    }
   }
 
   /**
@@ -173,10 +236,15 @@ export class ComicDb {
   // ---- projects ----
   listProjects(): ProjectRow[] { return this.db.prepare('SELECT * FROM projects ORDER BY updated_at DESC').all().map(mapProjectRow) }
   getProject(id: string): ProjectRow | undefined { const r = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id); return r ? mapProjectRow(r) : undefined }
-  createProject(title: string): ProjectRow {
-    const p: ProjectRow = { id: randomUUID(), title, synopsis: '', stylePrefix: '', coverShotId: null, status: 'idle', createdAt: Date.now(), updatedAt: Date.now() }
-    this.db.prepare('INSERT INTO projects(id,title,synopsis,style_prefix,cover_shot_id,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(p.id, p.title, p.synopsis, p.stylePrefix, p.coverShotId, p.status, p.createdAt, p.updatedAt)
+  /**
+   * 建一部剧。`mode` 定了它走哪条生产线，**建完不可改**——见 SCHEMA_V5。
+   * 不传按表单式算：这个默认值只服务于内部调用点（比如复制项目），
+   * 用户那条路一定是显式选过的。
+   */
+  createProject(title: string, mode: ProjectMode = 'studio'): ProjectRow {
+    const p: ProjectRow = { id: randomUUID(), title, synopsis: '', stylePrefix: '', coverShotId: null, status: 'idle', mode, createdAt: Date.now(), updatedAt: Date.now() }
+    this.db.prepare('INSERT INTO projects(id,title,synopsis,style_prefix,cover_shot_id,status,mode,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(p.id, p.title, p.synopsis, p.stylePrefix, p.coverShotId, p.status, p.mode, p.createdAt, p.updatedAt)
     return p
   }
   renameProject(id: string, title: string): void { this.db.prepare('UPDATE projects SET title = ?, updated_at = ? WHERE id = ?').run(title, Date.now(), id) }
@@ -191,7 +259,7 @@ export class ComicDb {
   duplicateProject(id: string, newTitle: string): ProjectRow {
     this.db.exec('BEGIN'); try {
       const src = this.getProject(id); if (!src) throw new Error('project not found')
-      const p = this.createProject(newTitle)
+      const p = this.createProject(newTitle, src.mode)   // 模式跟着源剧走
       this.updateProject(p.id, { synopsis: src.synopsis, stylePrefix: src.stylePrefix })
       // 班底属于项目，复制一次即可（v1 是每集一份，复制时会重复 N 遍）。
       for (const c of this.listCharacters(id)) {
@@ -318,8 +386,10 @@ export class ComicDb {
   listShots(episodeId: string): ShotRow[] { return this.db.prepare('SELECT * FROM shots WHERE episode_id = ? ORDER BY idx').all(episodeId).map(mapShotRow) }
   getShot(id: string): ShotRow | undefined { const r = this.db.prepare('SELECT * FROM shots WHERE id = ?').get(id); return r ? mapShotRow(r) : undefined }
   insertShot(s: ShotRow): void {
-    this.db.prepare('INSERT INTO shots(id,episode_id,idx,characters,image_prompt,motion_prompt,duration,subtitle_text,subtitle_size,subtitle_color,image_url,video_url,video_actual_duration,status,error,retry_count,seed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(s.id, s.episodeId, s.idx, JSON.stringify(s.characters), s.imagePrompt, s.motionPrompt, s.duration, s.subtitleText, s.subtitleSize, s.subtitleColor, s.imageUrl, s.videoUrl, s.videoActualDuration, s.status, s.error, s.retryCount, s.seed)
+    this.db.prepare('INSERT INTO shots(id,episode_id,idx,characters,scene,blocking,anchor,image_prompt,motion_prompt,duration,subtitle_text,subtitle_size,subtitle_color,image_url,video_url,video_actual_duration,status,error,retry_count,seed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      // 三段兜 ?? ''：v4 之前构造的 ShotRow（老调用点、测试夹具）没有这三个字段，
+    // 直接绑 undefined 会被 node:sqlite 拒收。读出侧 mapShotRow 也是同样的兜法。
+    .run(s.id, s.episodeId, s.idx, JSON.stringify(s.characters), s.scene ?? '', s.blocking ?? '', s.anchor ?? '', s.imagePrompt, s.motionPrompt, s.duration, s.subtitleText, s.subtitleSize, s.subtitleColor, s.imageUrl, s.videoUrl, s.videoActualDuration, s.status, s.error, s.retryCount, s.seed)
   }
   deleteShot(id: string): void { this.db.prepare('DELETE FROM shots WHERE id=?').run(id) }
 
@@ -330,11 +400,22 @@ export class ComicDb {
     orderedIds.forEach((id, i) => stmt.run(i + 1, id))
   }
 
-  updateShot(id: string, patch: Partial<Pick<ShotRow, 'characters' | 'imagePrompt' | 'motionPrompt' | 'duration' | 'subtitleText' | 'subtitleSize' | 'subtitleColor' | 'imageUrl' | 'videoUrl' | 'videoActualDuration' | 'status' | 'error' | 'retryCount' | 'seed'>>): void {
-    const s = this.getShot(id); if (!s) throw new Error('shot not found')
+  updateShot(id: string, patch: Partial<Pick<ShotRow, 'characters' | 'scene' | 'blocking' | 'anchor' | 'imagePrompt' | 'motionPrompt' | 'duration' | 'subtitleText' | 'subtitleSize' | 'subtitleColor' | 'imageUrl' | 'videoUrl' | 'videoActualDuration' | 'status' | 'error' | 'retryCount' | 'seed'>>): void {
+    // 「这一行不见了」在流水线里只有一种成因：跑到一半分镜被重写过
+    // （saveEpisodeScript 删旧行、建新 id）。原来的 'shot not found' 让用户
+    // 完全无从下手——服务端现在拦住了这种并发（assertNotGenerating），
+    // 万一还是漏进来，起码把话说清楚。
+    const s = this.getShot(id)
+    if (!s) throw new Error(`分镜 ${id.slice(0, 8)} 已不存在——这一集在生成过程中被重写过，本轮作废。请重新点「生成本集」。`)
     const n = { ...s, ...patch }
-    this.db.prepare('UPDATE shots SET characters=?, image_prompt=?, motion_prompt=?, duration=?, subtitle_text=?, subtitle_size=?, subtitle_color=?, image_url=?, video_url=?, video_actual_duration=?, status=?, error=?, retry_count=?, seed=? WHERE id=?')
-      .run(JSON.stringify(n.characters), n.imagePrompt, n.motionPrompt, n.duration, n.subtitleText, n.subtitleSize, n.subtitleColor, n.imageUrl, n.videoUrl, n.videoActualDuration, n.status, n.error, n.retryCount, n.seed, id)
+    // 三段是事实来源，imagePrompt 是投影：动了任何一段就重拼，免得库里两者对不上
+    // ——真正喂给出图模型的是 imagePrompt，不重拼的话用户改了站位却毫无效果。
+    // 显式传 imagePrompt（老调用点、以及 parse 时已经拼好的）则以传入的为准。
+    if (patch.imagePrompt === undefined && (patch.scene !== undefined || patch.blocking !== undefined || patch.anchor !== undefined)) {
+      n.imagePrompt = composeImagePrompt(n)
+    }
+    this.db.prepare('UPDATE shots SET characters=?, scene=?, blocking=?, anchor=?, image_prompt=?, motion_prompt=?, duration=?, subtitle_text=?, subtitle_size=?, subtitle_color=?, image_url=?, video_url=?, video_actual_duration=?, status=?, error=?, retry_count=?, seed=? WHERE id=?')
+      .run(JSON.stringify(n.characters), n.scene, n.blocking, n.anchor, n.imagePrompt, n.motionPrompt, n.duration, n.subtitleText, n.subtitleSize, n.subtitleColor, n.imageUrl, n.videoUrl, n.videoActualDuration, n.status, n.error, n.retryCount, n.seed, id)
   }
   // ---- runs ----
   createRun(episodeId: string): RunRow {
@@ -373,7 +454,8 @@ export class ComicDb {
     this.db.exec('BEGIN'); try {
       this.db.prepare('DELETE FROM shots WHERE episode_id = ?').run(episodeId)
       script.shots.forEach((s, i) => this.insertShot({
-        id: randomUUID(), episodeId, idx: i + 1, characters: s.characters, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt,
+        id: randomUUID(), episodeId, idx: i + 1, characters: s.characters,
+        scene: s.scene, blocking: s.blocking, anchor: s.anchor, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt,
         duration: s.duration, subtitleText: s.subtitleText, subtitleSize: 15, subtitleColor: '#FFFFFF',
         imageUrl: null, videoUrl: null, videoActualDuration: null, status: 'pending', error: null, retryCount: 0, seed: null,
       }))
@@ -385,7 +467,7 @@ export class ComicDb {
     const ep = this.getEpisode(episodeId); if (!ep) throw new Error('episode not found')
     return {
       title: ep.title, logline: ep.logline,
-      shots: this.listShots(episodeId).map(s => ({ characters: s.characters, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt, duration: s.duration, subtitleText: s.subtitleText })),
+      shots: this.listShots(episodeId).map(s => ({ characters: s.characters, scene: s.scene, blocking: s.blocking, anchor: s.anchor, imagePrompt: s.imagePrompt, motionPrompt: s.motionPrompt, duration: s.duration, subtitleText: s.subtitleText })),
     }
   }
 
@@ -396,9 +478,17 @@ export class ComicDb {
   priorEpisodes(projectId: string, beforeIdx: number): { idx: number; title: string; logline: string; lastLine: string }[] {
     return this.listEpisodes(projectId)
       .filter((e) => e.idx < beforeIdx)
+      // 没写成剧本的集要滤掉。写作阶段现在允许跳过失败的集（autopilot.ts），
+      // 不滤的话下一集会收到一条「第 3 集《》：」的空前情——比缺这一环更糟，
+      // 模型会当真去承接一个不存在的剧情。
+      .filter((e) => e.logline.trim() !== '')
       .map((e) => {
         const shots = this.listShots(e.id)
-        return { idx: e.idx, title: e.title, logline: e.logline, lastLine: shots.at(-1)?.subtitleText ?? '' }
+        // 钩子台词在**倒数第二镜**：末镜只当最后一段的终点画面，它的台词不进成片
+        // （pipeline 的 subtitles 是 okShots.slice(0,-1)），拿它当「上集结尾」会让
+        // 下一集去承接一句观众根本没听到的话。末镜台词为空时这里也自然回落。
+        const tail = shots.at(-2)?.subtitleText || shots.at(-1)?.subtitleText || ''
+        return { idx: e.idx, title: e.title, logline: e.logline, lastLine: tail }
       })
   }
 }

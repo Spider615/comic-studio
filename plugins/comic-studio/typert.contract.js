@@ -21,10 +21,21 @@ export const SERVICE = 'comicStudio'
 
 // ---- 行 schema -----------------------------------------------------------
 
+/**
+ * 一部剧走哪条生产线（见 src/types.ts 的 ProjectMode）。
+ *
+ * 契约是**白名单**：schema 里没有的字段在传输层会被直接剥掉，两端都不报错。
+ * 漏了这一条的表现是「选了画布，建出来却是表单剧」——服务端收到的 request
+ * 里压根没有 mode，于是走了默认分支。加字段时四处都要跟上：
+ * 入参 schema、出参 schema、service 的类型、以及 db 的列。
+ */
+const projectMode$schema = z.enum(['studio', 'canvas'])
+
 const projectListItem$schema = z.object({
   id: z.string(),
   title: z.string(),
   status: z.string(),
+  mode: projectMode$schema,
   episodeCount: z.number(),
   updatedAt: z.number(),
   episodes: z.array(z.object({
@@ -77,6 +88,9 @@ const shotRow$schema = z.object({
   episodeId: z.string(),
   idx: z.number(),
   characters: z.array(z.string()),
+  scene: z.string(),
+  blocking: z.string(),
+  anchor: z.string(),
   imagePrompt: z.string(),
   motionPrompt: z.string(),
   duration: z.number(),
@@ -127,6 +141,9 @@ const episodeScript$schema = z.object({
   logline: z.string(),
   shots: z.array(z.object({
     characters: z.array(z.string()),
+    scene: z.string(),
+    blocking: z.string(),
+    anchor: z.string(),
     imagePrompt: z.string(),
     motionPrompt: z.string(),
     duration: z.number(),
@@ -148,7 +165,7 @@ const episodeSummary$schema = z.object({
 
 // ---- 入参 schema ---------------------------------------------------------
 
-const projectCreateParameter$schema = z.object({ title: z.string() })
+const projectCreateParameter$schema = z.object({ title: z.string(), mode: projectMode$schema.optional() })
 const projectRenameParameter$schema = z.object({ id: z.string(), title: z.string() })
 const projectDeleteParameter$schema = z.object({ id: z.string() })
 const projectDuplicateParameter$schema = z.object({ id: z.string() })
@@ -191,8 +208,10 @@ const episodeStoryboardSaveParameter$schema = z.object({
     // 写成必填会让「插入一镜」在网关校验就被打回。
     id: z.string().optional(),
     characters: z.array(z.string()),
-    imagePrompt: z.string(),
-    motionPrompt: z.string(),
+    scene: z.string(),
+    blocking: z.string(),
+    anchor: z.string(),
+      motionPrompt: z.string(),
     duration: z.number(),
     subtitleText: z.string(),
     subtitleSize: z.number(),
@@ -208,7 +227,7 @@ const shotRetryParameter$schema = z.object({ shotId: z.string(), scope: z.enum([
 const envStatusResult$schema = z.object({ arkKey: z.boolean(), ffmpeg: z.boolean() })
 const projectListResult$schema = z.array(projectListItem$schema)
 const idResult$schema = z.object({ id: z.string() })
-const projectCreateResult$schema = z.object({ id: z.string(), episodeId: z.string() })
+const projectCreateResult$schema = z.object({ id: z.string(), episodeId: z.string(), mode: projectMode$schema })
 const runStartResult$schema = z.object({ runId: z.string() })
 const voidResult$schema = z.null()
 
@@ -405,14 +424,14 @@ export const MODEL = {
         type('CastMember', 'export interface CastMember { readonly name: string; readonly appearance: string }'),
         type('SeriesBible', 'export interface SeriesBible { readonly title: string; readonly synopsis: string; readonly stylePrefix: string; readonly characters: readonly CastMember[] }'),
         type('EpisodeScript', 'export interface EpisodeScript { readonly title: string; readonly logline: string; readonly shots: readonly EpisodeScriptShot[] }'),
-        type('EpisodeScriptShot', 'export interface EpisodeScriptShot { readonly characters: readonly string[]; readonly imagePrompt: string; readonly motionPrompt: string; readonly duration: number; readonly subtitleText: string }'),
+        type('EpisodeScriptShot', 'export interface EpisodeScriptShot { readonly characters: readonly string[]; readonly scene: string; readonly blocking: string; readonly anchor: string; readonly imagePrompt: string; readonly motionPrompt: string; readonly duration: number; readonly subtitleText: string }'),
         type('EpisodeSummary', 'export interface EpisodeSummary { readonly id: string; readonly idx: number; readonly title: string; readonly logline: string; readonly status: string; readonly shotCount: number; readonly imageReady: number; readonly hasFilm: boolean }'),
         type('ProjectRow', 'export interface ProjectRow { readonly id: string; readonly title: string; readonly synopsis: string; readonly stylePrefix: string; readonly coverShotId: string | null; readonly status: string; readonly createdAt: number; readonly updatedAt: number }'),
         type('EpisodeRow', "export interface EpisodeRow { readonly id: string; readonly projectId: string; readonly idx: number; readonly title: string; readonly logline: string; readonly videoResolution: '720p' | '1080p'; readonly status: string; readonly createdAt: number; readonly updatedAt: number }"),
         type('EpisodeSetResolutionRequest', "export interface EpisodeSetResolutionRequest { readonly episodeId: string; readonly resolution: '720p' | '1080p' }"),
         type('EpisodeSetResolutionResult', "export interface EpisodeSetResolutionResult { readonly changed: boolean; readonly discardedVideos: number; readonly resolution: '720p' | '1080p' }"),
         type('CharacterRow', 'export interface CharacterRow { readonly id: string; readonly projectId: string; readonly name: string; readonly appearance: string; readonly refUrl: string | null; readonly archiveUrl: string | null; readonly status: string; readonly error: string | null }'),
-        type('ShotRow', 'export interface ShotRow { readonly id: string; readonly episodeId: string; readonly idx: number; readonly characters: readonly string[]; readonly imagePrompt: string; readonly motionPrompt: string; readonly duration: number; readonly subtitleText: string; readonly subtitleSize: number; readonly subtitleColor: string; readonly imageUrl: string | null; readonly videoUrl: string | null; readonly videoActualDuration: number | null; readonly status: string; readonly error: string | null; readonly retryCount: number; readonly seed: string | null }'),
+        type('ShotRow', 'export interface ShotRow { readonly id: string; readonly episodeId: string; readonly idx: number; readonly characters: readonly string[]; readonly scene: string; readonly blocking: string; readonly anchor: string; readonly imagePrompt: string; readonly motionPrompt: string; readonly duration: number; readonly subtitleText: string; readonly subtitleSize: number; readonly subtitleColor: string; readonly imageUrl: string | null; readonly videoUrl: string | null; readonly videoActualDuration: number | null; readonly status: string; readonly error: string | null; readonly retryCount: number; readonly seed: string | null }'),
         type('RunRow', 'export interface RunRow { readonly id: string; readonly episodeId: string; readonly stage: string | null; readonly status: string; readonly progress: string; readonly error: string | null; readonly startedAt: number; readonly finishedAt: number | null }'),
         type('DeliverableRow', 'export interface DeliverableRow { readonly id: string; readonly episodeId: string; readonly kind: string; readonly value: string; readonly createdAt: number }'),
         type('Void', 'export type Void = null'),

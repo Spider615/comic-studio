@@ -767,6 +767,161 @@ button:hover > .cs-eye > svg,button:focus-visible > .cs-eye > svg{transform:scal
     animation:cs-hero-boot-in .18s linear .45s forwards!important;
   }
 }
+
+/* ── 新建剧目的生产线选择 ──────────────────────────────────────────────
+   两张卡并排。窄屏落成一列——弹窗宽度由 shell 的 Modal 定，这里不硬撑。
+   颜色全走 --dsw-* 令牌，亮暗主题自动跟随（见本文件头的约定）。 */
+.cs-modepick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .cs-modepick { grid-template-columns: 1fr; } }
+
+.cs-modecard {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 14px; text-align: left; cursor: pointer;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: inherit; font: inherit;
+  transition: border-color .15s var(--ds-ease-in-out), background .15s var(--ds-ease-in-out);
+}
+.cs-modecard:hover:not([data-off="true"]) { border-color: var(--dsw-alias-border-l4); }
+.cs-modecard[data-sel="true"] {
+  border-color: var(--dsw-alias-border-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+/* 禁用的那张仍然读得完——它要回答的是「这是什么、为什么还不能选」，
+   压到看不清就等于没写。 */
+.cs-modecard[data-off="true"] { cursor: not-allowed; opacity: .62; }
+
+/* 标题不许被徽标挤断行：两行的「画 / 布」比不带徽标还难看。
+   徽标自己换行落到下一行，标题永远整行。 */
+.cs-modecard-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cs-modecard-title { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.cs-modecard-soon {
+  font-size: 11px; padding: 1px 6px; border-radius: 4px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-text-3);
+}
+.cs-modecard-tag { font-size: 12.5px; color: var(--dsw-alias-text-2); }
+.cs-modecard-list { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 3px; }
+.cs-modecard-list li { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-text-2); }
+.cs-modecard-warn {
+  font-size: 11px; line-height: 1.5; padding: 6px 8px; border-radius: 6px;
+  background: var(--dsw-alias-bg-base); color: var(--dsw-alias-text-2);
+}
+.cs-modecard-engine {
+  margin-top: auto; padding-top: 8px; font-size: 11px;
+  color: var(--dsw-alias-text-3); font-family: var(--ds-font-family-code);
+}
+
+/* 剧目树上的画布标。表单式不挂标——它是绝大多数，每行挂一个只是噪声。 */
+.cs-proj-mode {
+  flex: none; font-size: 10.5px; line-height: 1; padding: 2px 5px;
+  border-radius: 4px; border: 1px solid var(--dsw-alias-border-primary);
+  color: var(--dsw-alias-brand-primary);
+}
+
+
+/* ── 画布（胶片台）────────────────────────────────────────────────────
+   一镜一列 × 一类产物一泳道。列宽固定、横向滚动——列宽随镜数变的话，
+   同一部剧不同集的格子大小会不一样，扫一眼比不出来。 */
+.cs-film { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+.cs-film-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.cs-film-title { font-size: 16px; font-weight: 600; }
+.cs-film-ep {
+  margin-left: 8px; font-size: 12px; font-weight: 400;
+  color: var(--dsw-alias-text-2);
+}
+.cs-film-stat {
+  margin-left: auto; font-size: 12px; color: var(--dsw-alias-text-3);
+  font-family: var(--ds-font-family-code);
+}
+
+/* 班底横在最上面、不属于任何一列：定妆图是全剧共用的，挂到某一镜下面就错了。 */
+.cs-film-cast {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2);
+}
+.cs-film-chip { display: flex; align-items: center; gap: 6px; }
+.cs-film-chip img {
+  width: 30px; height: 30px; border-radius: 6px; object-fit: cover; cursor: zoom-in;
+  border: 1px solid var(--dsw-alias-border-l2);
+}
+.cs-film-chip-blank {
+  width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center;
+  border: 1px dashed var(--dsw-alias-border-l3); color: var(--dsw-alias-text-3); font-size: 13px;
+}
+.cs-film-chip-name { font-size: 12.5px; }
+.cs-film-empty-inline { font-size: 12.5px; color: var(--dsw-alias-text-3); }
+
+.cs-film-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+.cs-film-grid {
+  display: grid;
+  grid-template-columns: 56px repeat(var(--cs-film-cols), 132px);
+  gap: 8px; align-items: start; width: max-content;
+}
+/* 泳道名字贴在左侧，跟着横向滚动一起走——粘住反而会盖住第一列。 */
+.cs-film-lane-name {
+  font-size: 11.5px; color: var(--dsw-alias-text-3);
+  padding-top: 8px; white-space: nowrap;
+}
+.cs-film-colhead {
+  text-align: center; font-size: 12px; color: var(--dsw-alias-text-2);
+  font-family: var(--ds-font-family-code);
+}
+
+.cs-film-cell { display: flex; flex-direction: column; gap: 4px; }
+/* 末镜没有视频段：这一格**不画**而不是画个灰的。
+   「N 镜出 N-1 段」这条规则在网格上就此自明，不需要一句说明文字。 */
+.cs-film-cell-none { visibility: hidden; }
+
+.cs-film-thumb {
+  position: relative; aspect-ratio: 9 / 16; border-radius: 8px; overflow: hidden;
+  display: grid; place-items: center;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.cs-film-thumb[data-clickable="true"] { cursor: zoom-in; }
+.cs-film-thumb img, .cs-film-thumb video { width: 100%; height: 100%; object-fit: cover; }
+.cs-film-state { font-size: 11.5px; color: var(--dsw-alias-text-3); text-align: center; padding: 0 6px; }
+
+.cs-film-cell[data-state="done"]   .cs-film-thumb { border-color: var(--dsw-alias-border-primary); }
+.cs-film-cell[data-state="failed"] .cs-film-thumb { border-color: var(--dsw-alias-border-danger, #d98a8a); }
+.cs-film-cell[data-state="failed"] .cs-film-state { color: var(--dsw-alias-text-danger, #d98a8a); }
+/* blocked 是「等 ComfyUI」——虚线边框，跟「跑失败了」区分开：
+   一个是还没轮到它，一个是试过了不行，救法完全不同。 */
+.cs-film-cell[data-state="blocked"] .cs-film-thumb { border-style: dashed; }
+
+.cs-film-cap {
+  font-size: 11px; color: var(--dsw-alias-text-3); text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cs-film-sub {
+  font-size: 11.5px; line-height: 1.45; color: var(--dsw-alias-text-2);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cs-film-dim { color: var(--dsw-alias-text-3); }
+
+.cs-film-blank {
+  display: grid; gap: 10px; justify-items: center; text-align: center;
+  padding: 40px 20px; border-radius: 12px;
+  border: 1px dashed var(--dsw-alias-border-l3);
+}
+.cs-film-blank p { margin: 0; max-width: 380px; font-size: 12.5px; color: var(--dsw-alias-text-2); line-height: 1.6; }
+
+.cs-film-foot {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l2);
+}
+.cs-film-note { font-size: 12px; line-height: 1.6; color: var(--dsw-alias-text-2); max-width: 720px; }
+.cs-film-note code {
+  font-family: var(--ds-font-family-code); font-size: 11.5px;
+  padding: 1px 4px; border-radius: 4px; background: var(--dsw-alias-bg-base);
+}
+.cs-film-grow { flex: 1 1 auto; }
+
 `
 
 /**
