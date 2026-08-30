@@ -1,0 +1,58 @@
+{
+  "_说明": [
+    "价目表。复制到 $MENGXU_USERS_ROOT/../pricing.json（默认 ~/.mengxu/users/pricing.json），",
+    "把 0 换成你的真实单价。改完最多 30 秒生效，不用重启网关。",
+    "",
+    "所有数字的单位：",
+    "  ark.image  —— 元 / 张",
+    "  ark.video  —— 元 / 秒",
+    "  arkText / deepseek / search —— 元 / 百万 token（三档分开：input 是未命中缓存的输入，",
+    "                                  cacheRead 是命中缓存的输入，output 是输出）",
+    "  search.perSearch —— 元 / 次（联网搜索除 token 外按次单收的那一笔）",
+    "",
+    "verified 是给你自己看的一个闸：只有你把单价跟平台账单**对过**之后才改成 true。",
+    "在那之前管理页顶部会一直挂一条「金额还不能当账用」的提示——那是刻意的，",
+    "免得有人拿一张没核对过的表去跟人对分。",
+    "",
+    "模型 id 要跟实际请求里的对上。对不上不会报错，只会落到该段的 default（也就是 0），",
+    "表现为「用量有、金额是 0」。方舟的两个默认 id 见 plugins/ark/src/index.ts。"
+  ],
+
+  "version": "2026-08-未核对",
+  "currency": "CNY",
+  "verified": false,
+
+  "ark": {
+    "image": {
+      "doubao-seedream-4-0-250828": {
+        "2K": 0,
+        "1440x2560": 0,
+        "default": 0
+      },
+      "default": { "default": 0 }
+    },
+    "video": {
+      "doubao-seedance-2-0-mini-260615": {
+        "720p": 0,
+        "1080p": 0,
+        "default": 0
+      },
+      "default": { "default": 0 }
+    }
+  },
+
+  "arkText": {
+    "default": { "input": 0, "cacheRead": 0, "output": 0 }
+  },
+
+  "deepseek": {
+    "deepseek-v4-flash": { "input": 0, "cacheRead": 0, "output": 0 },
+    "deepseek-v4-flash-vision-exp": { "input": 0, "cacheRead": 0, "output": 0 },
+    "deepseek-v4-pro": { "input": 0, "cacheRead": 0, "output": 0 },
+    "default": { "input": 0, "cacheRead": 0, "output": 0 }
+  },
+
+  "search": {
+    "default": { "input": 0, "cacheRead": 0, "output": 0, "perSearch": 0 }
+  }
+}

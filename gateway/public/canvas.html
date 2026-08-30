@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>梦序 · 画布</title>
+<style>
+  :root {
+    --bg: #0d0f13; --dot: #1b1f27; --card: #14181e; --card2: #1a1f27;
+    --ink: #e8ebf0; --soft: #9aa3af; --faint: #6b7480; --line: #262c36;
+    --accent: #6bc2bb; --warn: #dfa269; --bad: #d98a8a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--ink);
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size: 22px 22px;
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  /* ── 顶栏 ── */
+  header {
+    position: fixed; inset: 0 0 auto 0; height: 52px; z-index: 20;
+    display: flex; align-items: center; gap: 12px; padding: 0 16px;
+    background: rgba(13,15,19,.86); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  header .brand { font-weight: 600; letter-spacing: .02em; }
+  header .grow { flex: 1; }
+  .msg { font-size: 13px; color: var(--soft); }
+  .msg.err { color: var(--bad); }
+  .msg.ok { color: var(--accent); }
+
+  button {
+    font: inherit; padding: 6px 13px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.go { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  button.go:hover:not(:disabled) { background: var(--accent); color: var(--bg); }
+
+  /* ── 画布 ── */
+  #stage { position: fixed; inset: 52px 0 0 0; overflow: hidden; cursor: grab; }
+  #stage.panning { cursor: grabbing; }
+  #world { position: absolute; transform-origin: 0 0; }
+  #wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+
+  /* ── 节点卡片 ── */
+  .node {
+    position: absolute; width: 380px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 20px 50px -30px #000;
+  }
+  .node.sel { border-color: var(--accent); }
+  .node .head {
+    display: flex; align-items: center; gap: 7px; padding: 10px 14px 0;
+    font-size: 12.5px; color: var(--soft);
+  }
+  .node .head .need {
+    margin-left: auto; font-size: 11px; font-weight: 400;
+    color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 1px 6px;
+  }
+  .node .head .x { margin-left: 8px; cursor: pointer; color: var(--faint); }
+  .node .head .x:hover { color: var(--bad); }
+
+  .preview {
+    margin: 8px 14px 0; height: 176px; border-radius: 10px;
+    border: 1px solid var(--line); background: #0a0c10;
+    display: grid; place-items: center; color: var(--faint); font-size: 28px;
+    overflow: hidden;
+  }
+  .preview img, .preview video { width: 100%; height: 100%; object-fit: contain; }
+  .preview.run { color: var(--accent); font-size: 13px; }
+
+  .body { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tab {
+    font-size: 12px; padding: 4px 10px; border-radius: 16px; cursor: pointer;
+    color: var(--soft); border: 1px solid transparent; white-space: nowrap;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.on { background: var(--card2); color: var(--ink); border-color: var(--line); }
+  .tab.off { opacity: .35; cursor: not-allowed; }
+
+  .node textarea {
+    font: inherit; font-size: 13px; width: 100%; min-height: 62px; resize: vertical;
+    background: var(--card2); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  }
+  .node textarea::placeholder { color: var(--faint); }
+  .node input.f, .node select.f {
+    font: inherit; font-size: 12.5px; background: var(--card2); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px;
+  }
+
+  .foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); }
+  .foot .grow { flex: 1; }
+  .knob { display: flex; align-items: center; gap: 5px; }
+  .knob label { color: var(--faint); white-space: nowrap; }
+
+  /* 左右加号 */
+  .plus {
+    position: absolute; top: 96px; width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer; font-size: 16px;
+    background: var(--card); border: 1px solid var(--line); color: var(--soft);
+  }
+  .plus:hover { border-color: var(--accent); color: var(--accent); }
+  .plus.l { left: -38px; } .plus.r { right: -38px; }
+
+  /* ── 加节点弹层 ── */
+  #menu {
+    position: fixed; z-index: 40; min-width: 232px; padding: 6px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 24px 60px -20px #000;
+  }
+  #menu .grp { font-size: 10.5px; letter-spacing: .1em; color: var(--faint); padding: 8px 10px 4px; }
+  #menu .it { padding: 7px 10px; border-radius: 8px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  #menu .it:hover { background: var(--card2); }
+  #menu .it small { color: var(--faint); margin-left: auto; font-size: 11px; }
+  #menu .it.off { opacity: .35; cursor: not-allowed; }
+  #menu .it.off:hover { background: none; }
+
+  #empty {
+    position: fixed; inset: 52px 0 0 0; display: grid; place-items: center;
+    color: var(--faint); text-align: center; pointer-events: none;
+  }
+  #empty b { display: block; color: var(--soft); font-size: 15px; margin-bottom: 6px; }
+  #empty button { pointer-events: auto; margin-top: 14px; }
+</style></head>
+<body>
+
+<header>
+  <span class="brand">梦序 · 画布</span>
+  <button id="add">＋ 新节点</button>
+  <button id="dry">检查</button>
+  <button id="run" class="go">生成</button>
+  <span id="msg" class="msg"></span>
+  <span class="grow"></span>
+  <span class="msg" id="zoom"></span>
+  <button id="fit">回到中间</button>
+</header>
+
+<div id="stage">
+  <svg id="wires"></svg>
+  <div id="world"></div>
+</div>
+
+<div id="empty">
+  <div>
+    <b>空画布</b>
+    先放一个节点，后面的用节点两侧的 ＋ 接出来
+    <div><button id="add2">＋ 放第一个节点</button></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
+
+let PAL = null                       // 调色板：有哪些 kind、哪些已就绪
+let NODES = []                       // { id, kind, values, presetId, result, status }
+let EDGES = []                       // { from, to, toPort }
+let SEL = null
+let seq = 1
+const view = { x: 0, y: 0, k: 1 }
+
+const api = async (path, body) => {
+  const r = await fetch(path, {
+    credentials: 'same-origin',
+    ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(d.message ? d.message + (d.hint ? ' —— ' + d.hint : '') : 'HTTP ' + r.status)
+  return d
+}
+const say = (t, ok) => { $('msg').textContent = t; $('msg').className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'err' : '') }
+
+// ── 布局：分层。没有输入的在第 0 层，有输入的在上游层 +1。 ──
+// 用户不用摆位置——链路的形状本来就由连接决定，让用户拖等于让他做一件
+// 系统能算准的事，还得担心摆乱。
+function layout() {
+  const depth = new Map()
+  const inc = new Map(NODES.map((n) => [n.id, EDGES.filter((e) => e.to === n.id).map((e) => e.from)]))
+  const calc = (id, seen = new Set()) => {
+    if (depth.has(id)) return depth.get(id)
+    if (seen.has(id)) return 0                    // 环：不该出现，但别死循环
+    seen.add(id)
+    const ups = inc.get(id) ?? []
+    const d = ups.length ? Math.max(...ups.map((u) => calc(u, seen))) + 1 : 0
+    depth.set(id, d)
+    return d
+  }
+  for (const n of NODES) calc(n.id)
+  const cols = new Map()
+  for (const n of NODES) {
+    const d = depth.get(n.id) ?? 0
+    if (!cols.has(d)) cols.set(d, [])
+    cols.get(d).push(n)
+  }
+  for (const [d, list] of cols) {
+    list.forEach((n, i) => { n.x = d * 470; n.y = i * 360 })
+  }
+}
+
+// ── 渲染 ──
+function render() {
+  layout()
+  $('empty').hidden = NODES.length > 0
+  $('world').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`
+  $('wires').style.transform = $('world').style.transform
+  $('zoom').textContent = Math.round(view.k * 100) + '%'
+
+  $('world').innerHTML = NODES.map(nodeHtml).join('')
+  drawWires()
+  bind()
+}
+
+function nodeHtml(n) {
+  const t = n.kind.split('.')[0]
+  const type = PAL.nodeTypes[t]
+  const av = PAL.available[n.kind]
+  const modes = Object.entries(type.modes)
+  const man = av?.manifest?.params ?? []
+  const promptP = man.find((p) => p.label === '画面描述') ?? man.find((p) => p.type === 'string')
+  const knobs = man.filter((p) => p !== promptP).slice(0, 3)
+  // 空着的必填口直接摆在节点上——不然要等点了「生成」才知道少接了一张图。
+  const missing = freePorts(n.id, n.kind)
+
+  return `<div class="node ${SEL === n.id ? 'sel' : ''}" data-n="${n.id}" style="left:${n.x}px;top:${n.y}px">
+    <div class="plus l" data-plus="in" data-n="${n.id}" title="在前面加一个">＋</div>
+    <div class="plus r" data-plus="out" data-n="${n.id}" title="在后面加一个">＋</div>
+    <div class="head">${type.icon} ${type.label}
+      ${missing.length ? `<span class="need" title="点左边的 ＋ 接上">缺 ${missing.map((i) => esc(i.label)).join('、')}</span>` : ''}
+      <span class="x" data-del="${n.id}" title="删掉">✕</span></div>
+    <div class="preview ${n.status === 'running' ? 'run' : ''}">${previewHtml(n, type)}</div>
+    <div class="body">
+      <div class="tabs">${modes.map(([m, def]) => {
+        const kind = t + '.' + m
+        const ready = PAL.available[kind]
+        return `<span class="tab ${n.kind === kind ? 'on' : ''} ${ready ? '' : 'off'}"
+          data-mode="${kind}" data-n="${n.id}" title="${esc(ready ? def.hint : '运营还没给这个模式配工作流')}">${def.label}</span>`
+      }).join('')}</div>
+      ${av ? `
+        <textarea data-v="${promptP ? promptP.key : ''}" data-n="${n.id}"
+          placeholder="描述你想要生成的内容">${esc(n.values[promptP?.key] ?? '')}</textarea>
+        <div class="foot">
+          ${av.presets.length ? `<div class="knob"><label>画风</label>
+            <select class="f" data-preset data-n="${n.id}">
+              <option value="">默认</option>
+              ${av.presets.map((p) => `<option value="${p.id}" ${n.presetId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+            </select></div>` : ''}
+          ${knobs.map((p) => `<div class="knob"><label>${esc(p.label)}</label>
+            <input class="f" style="width:74px" data-v="${p.key}" data-n="${n.id}" value="${esc(n.values[p.key] ?? '')}"></div>`).join('')}
+          <span class="grow"></span>
+          <span title="${esc(av.name)} v${av.version}">${esc(av.name)}</span>
+        </div>` : `<div class="msg err">这个模式还没有发布的工作流，去 /ops 配一个</div>`}
+    </div>
+  </div>`
+}
+
+function previewHtml(n, type) {
+  if (n.status === 'running') return '生成中…'
+  if (n.error) return `<span style="color:var(--bad);font-size:12px;padding:0 14px">${esc(n.error)}</span>`
+  if (n.result) {
+    return /\.(mp4|webm|mov)/i.test(n.result)
+      ? `<video src="${esc(n.result)}" controls></video>`
+      : `<img src="${esc(n.result)}">`
+  }
+  return type.icon
+}
+
+/**
+ * 这个节点的入口里，哪几个还空着。
+ *
+ * 「一个节点只有一条入边」这个假设一度写死在两处：这里取 ports[0]，后端取
+ * edges.find。于是「视频 · 首尾帧」的尾帧在界面上根本够不着——点两次左边的
+ * (+)，两条边都接到首帧上。首尾帧插值是整条管线的核心手法，而它拼不出来。
+ */
+const inputsOf = (kind) => PAL.kinds.find((k) => k.kind === kind)?.inputs ?? []
+const freePorts = (nodeId, kind) =>
+  inputsOf(kind).filter((i) => !EDGES.some((e) => e.to === nodeId && e.toPort === i.name))
+
+// 连线：从上游右边中点画到下游左边中点。用户不画线，线是算出来的。
+function drawWires() {
+  const svg = $('wires')
+  const W = 380, H = 300
+  svg.innerHTML = EDGES.map((e) => {
+    const a = NODES.find((n) => n.id === e.from), b = NODES.find((n) => n.id === e.to)
+    if (!a || !b) return ''
+    // 同一个节点的多条入边按入口序号错开落点，否则两条线叠在一个点上，
+    // 用户看不出首帧和尾帧各接的是谁。
+    const ins = inputsOf(b.kind)
+    const slot = Math.max(0, ins.findIndex((i) => i.name === e.toPort))
+    const spread = ins.length > 1 ? (slot - (ins.length - 1) / 2) * 26 : 0
+    const x1 = a.x + W, y1 = a.y + 110, x2 = b.x, y2 = b.y + 110 + spread
+    const dx = Math.max(50, (x2 - x1) / 2)
+    return `<path d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}"
+      fill="none" stroke="var(--line)" stroke-width="2"/>
+      <circle cx="${x2}" cy="${y2}" r="3.5" fill="var(--accent)"/>
+      ${ins.length > 1 ? `<text x="${x2 + 8}" y="${y2 + 4}" fill="var(--faint)" font-size="11">${esc(ins[slot]?.label ?? '')}</text>` : ''}`
+  }).join('')
+  svg.setAttribute('width', '10000'); svg.setAttribute('height', '10000')
+}
+
+// ── 交互 ──
+function bind() {
+  for (const el of $('world').querySelectorAll('[data-del]')) {
+    el.onclick = (ev) => { ev.stopPropagation(); removeNode(el.dataset.del) }
+  }
+  for (const el of $('world').querySelectorAll('[data-mode]')) {
+    el.onclick = () => {
+      if (el.classList.contains('off')) return
+      const n = NODES.find((x) => x.id === el.dataset.n)
+      n.kind = el.dataset.mode
+      // 换模式可能改变入口数量，把接不上的边断掉
+      EDGES = EDGES.filter((e) => e.to !== n.id || (PAL.kinds.find((k) => k.kind === n.kind)?.inputs ?? []).some((i) => i.name === e.toPort))
+      render()
+    }
+  }
+  for (const el of $('world').querySelectorAll('[data-v]')) {
+    el.oninput = () => {
+      const n = NODES.find((x) => x.id === el.dataset.n)
+      if (el.dataset.v) n.values[el.dataset.v] = el.value
+    }
+  }
+  for (const el of $('world').querySelectorAll('[data-preset]')) {
+    el.onchange = () => { NODES.find((x) => x.id === el.dataset.n).presetId = el.value || null }
+  }
+  for (const el of $('world').querySelectorAll('[data-plus]')) {
+    el.onclick = (ev) => { ev.stopPropagation(); openMenu(ev, el.dataset.n, el.dataset.plus) }
+  }
+  for (const el of $('world').querySelectorAll('.node')) {
+    el.onmousedown = () => { SEL = el.dataset.n }
+  }
+}
+
+function removeNode(id) {
+  NODES = NODES.filter((n) => n.id !== id)
+  EDGES = EDGES.filter((e) => e.from !== id && e.to !== id)
+  render()
+}
+
+/**
+ * 菜单里该出现哪些东西、每一项会填到哪个口。
+ *
+ * 单拎出来是因为**这是逻辑不是渲染**：它决定了「首尾帧的尾帧够不够得着」，
+ * 而那是这个画布上最容易错也最难自查的一件事。埋在 openMenu 里就只能靠手点
+ * 来验，而手点验不了「点第二次会怎样」。
+ *
+ * @param node   目标节点；null 表示往空画布上放第一个
+ * @param dir    'out' 往后加 / 'in' 往前加
+ * @param targets dir==='out' 时由 /canvas/api/connectable 算好的可接列表
+ */
+function menuItems(node, dir, targets) {
+  if (!node) return PAL.kinds.filter((k) => !k.inputs.length).map((k) => ({ ...k, ports: [] }))
+  if (dir === 'out') return (targets ?? []).map((t) => ({ ...t, ...PAL.kinds.find((k) => k.kind === t.kind) }))
+  // 往前加：找产出类型能填进本节点**还空着的**某个入口的 kind。
+  // 只看空口是这一处的关键：首尾帧有两个入口，第一次点填首帧、第二次点填尾帧。
+  // 恒取全部入口的第 0 个的话，第二次会再接一遍首帧——后端现在会当场拒绝，
+  // 但用户仍然拼不出首尾帧。
+  const need = freePorts(node.id, node.kind)
+  return PAL.kinds.filter((k) => need.some((i) => i.type === k.output))
+    .map((k) => ({ ...k, ports: need.filter((i) => i.type === k.output).map((i) => ({ into: i.name, label: i.label })) }))
+}
+
+// 加节点菜单。能加什么由后端算——前端不重实现一遍规则，两处实现总会漂移，
+// 漂移的表现是「界面允许连、跑起来报错」，对用户最难理解。
+async function openMenu(ev, fromId, dir) {
+  closeMenu()
+  const node = fromId ? NODES.find((n) => n.id === fromId) : null
+  const targets = node && dir === 'out'
+    ? (await api('/canvas/api/connectable', { from: node.kind })).targets
+    : []
+  const items = menuItems(node, dir, targets)
+
+  // 目标节点不止一个入口时，菜单上要写清这一次填的是哪个（「→ 尾帧」）。
+  const multiPort = Boolean(node) && inputsOf(node.kind).length > 1
+  const m = document.createElement('div')
+  m.id = 'menu'
+  const byType = {}
+  for (const it of items) { const t = it.kind.split('.')[0]; (byType[t] ??= []).push(it) }
+  m.innerHTML = Object.entries(byType).map(([t, list]) =>
+    `<div class="grp">${PAL.nodeTypes[t].icon} ${PAL.nodeTypes[t].label}</div>` +
+    list.map((it) => `<div class="it ${it.ready ? '' : 'off'}" data-k="${it.kind}" data-p="${it.ports?.[0]?.into ?? ''}">
+        ${esc(it.label.split(' · ')[1] ?? it.label)}
+        <small>${it.ready ? (dir === 'in' && multiPort ? '→ ' + esc(it.ports?.[0]?.label ?? '') : '') : '未配置'}</small></div>`).join('')
+  ).join('') || `<div class="grp">${dir === 'in' && node ? '输入口都接满了' : '没有能接上的节点'}</div>`
+  document.body.appendChild(m)
+  const r = ev.target.getBoundingClientRect()
+  m.style.left = Math.min(r.left, innerWidth - 250) + 'px'
+  m.style.top = Math.min(r.bottom + 6, innerHeight - 300) + 'px'
+
+  for (const el of m.querySelectorAll('[data-k]')) {
+    el.onclick = () => {
+      if (el.classList.contains('off')) return
+      addNode(el.dataset.k, node, dir, el.dataset.p)
+      closeMenu()
+    }
+  }
+}
+const closeMenu = () => document.getElementById('menu')?.remove()
+document.addEventListener('click', closeMenu)
+
+function addNode(kind, from, dir, port) {
+  const n = { id: 'n' + (seq++), kind, values: {}, presetId: null, result: null, status: null, error: null, x: 0, y: 0 }
+  const def = PAL.available[kind]
+  const dp = def?.presets.find((p) => p.isDefault)
+  if (dp) n.presetId = dp.id
+  NODES.push(n)
+  if (from) {
+    // 兜底口名取契约里的第一个入口，不写死 'image'——首尾帧的口叫 first/last，
+    // 写死的那个名字在后端查不到，报的是「没有名为 image 的输入口」。
+    if (dir === 'out') EDGES.push({ from: from.id, to: n.id, toPort: port || inputsOf(kind)[0]?.name || '' })
+    else EDGES.push({ from: n.id, to: from.id, toPort: port || inputsOf(from.kind)[0]?.name || '' })
+  }
+  SEL = n.id
+  render()
+}
+
+// ── 平移缩放 ──
+const stage = $('stage')
+let pan = null
+stage.onmousedown = (e) => {
+  if (e.target.closest('.node') || e.target.closest('#menu')) return
+  pan = { x: e.clientX - view.x, y: e.clientY - view.y }
+  stage.classList.add('panning')
+}
+addEventListener('mousemove', (e) => {
+  if (!pan) return
+  view.x = e.clientX - pan.x; view.y = e.clientY - pan.y
+  $('world').style.transform = $('wires').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`
+})
+addEventListener('mouseup', () => { pan = null; stage.classList.remove('panning') })
+stage.onwheel = (e) => {
+  e.preventDefault()
+  const k = Math.min(1.6, Math.max(0.35, view.k * (e.deltaY < 0 ? 1.08 : 0.93)))
+  const r = stage.getBoundingClientRect()
+  const mx = e.clientX - r.left, my = e.clientY - r.top
+  view.x = mx - (mx - view.x) * (k / view.k)
+  view.y = my - (my - view.y) * (k / view.k)
+  view.k = k
+  render()
+}
+$('fit').onclick = () => { view.x = 60; view.y = 40; view.k = 1; render() }
+
+// ── 运行 ──
+$('add').onclick = $('add2').onclick = (e) => { e.stopPropagation(); openMenu(e, null, 'out') }
+
+$('dry').onclick = async () => {
+  say('检查中…')
+  try {
+    const d = await api('/canvas/api/run', { nodes: NODES, edges: EDGES, dryRun: true })
+    say(`能跑：编译出 ${d.nodeCount} 个 ComfyUI 节点`
+      + (d.skipped.length ? `，跳过 ${d.skipped.length} 个非 ComfyUI 节点` : ''), true)
+  } catch (e) { say(e.message, false) }
+}
+
+$('run').onclick = async () => {
+  $('run').disabled = true
+  for (const n of NODES) { n.status = 'running'; n.error = null }
+  render(); say('生成中，最长等 5 分钟…')
+  try {
+    const d = await api('/canvas/api/run', { nodes: NODES, edges: EDGES })
+    for (const n of NODES) n.status = null
+    if (d.ok) {
+      const urls = JSON.stringify(d.outputs ?? '').match(/https?:\/\/[^"\\]+\.(?:png|jpg|jpeg|webp|mp4|webm)/gi) ?? []
+      // 产物按顺序回填到链路末端的节点上
+      const tails = NODES.filter((n) => !EDGES.some((e) => e.from === n.id))
+      tails.forEach((n, i) => { n.result = urls[i] ?? urls[0] ?? null })
+      say(`成功，用时 ${Math.round(d.elapsedMs / 1000)}s`, true)
+    } else {
+      for (const n of NODES) n.error = d.message
+      say('失败：' + d.message, false)
+    }
+  } catch (e) {
+    for (const n of NODES) { n.status = null; n.error = e.message }
+    say(e.message, false)
+  } finally { $('run').disabled = false; render() }
+}
+
+// ── 启动 ──
+api('/canvas/api/palette').then((d) => {
+  PAL = d
+  const ready = d.kinds.filter((k) => k.ready).length
+  say(ready ? `${ready} 个模式可用` : '还没有已发布的工作流，先去 /ops 配一个', ready > 0)
+  view.x = 60; view.y = 40
+  render()
+}).catch((e) => say(e.message, false))
+</script>
+</body></html>

@@ -7,7 +7,7 @@ import { synthBgm, uploadBgm } from './bgm.js'
 import { assembleDraft } from './jcaigc-adapter.js'
 import { renderFinalMp4, probeDuration } from './ffmpeg-render.js'
 import { repairDraftBgm } from './repair.js'
-import type { ShotRow, RunStage } from './types.js'
+import { shouldInterpolate, isSignedUrlExpired, type ShotRow, type RunStage } from './types.ts'
 import { checkpoint, RunAborted, type RunHandle } from './runControl.js'
 
 export const VIDEO_TIMEOUT_MIN = Number(process.env.COMIC_VIDEO_TIMEOUT_MIN ?? 20)
@@ -59,6 +59,11 @@ export async function runPipeline(ctx: Context, db: ComicDb, episodeId: string, 
   for (const c of cast) {
     checkpoint(h)
     let url = c.refUrl
+    // 方舟的图片链接 24 小时就失效。定妆图是项目级的、只生成一次，所以
+    // 「隔一天再跑同一部剧」会让每一张分镜图都拿着死链去要图，整集出图全灭，
+    // 而报错里只字不提过期（见 isSignedUrlExpired）。这里主动判掉、当成没有，
+    // 落进下面的重出分支——重出一张 ¥0.2，比整集失败便宜得多。
+    if (url && isSignedUrlExpired(url)) url = null
     if (!url) {
       try {
         url = await createCharacterPortrait(ctx, c, stylePrefix, h.signal)
@@ -93,7 +98,8 @@ export async function runPipeline(ctx: Context, db: ComicDb, episodeId: string, 
   let imageShotStatus: Record<number, string> = {}
   for (const s of shots) {
     checkpoint(h)
-    if (s.imageUrl) { imageUrls[s.idx - 1] = s.imageUrl; imageShotStatus[s.idx] = 'image_ready'; continue }
+    // 同理：过期的分镜图不能再当首/尾帧交给视频模型，重出一张。
+    if (s.imageUrl && !isSignedUrlExpired(s.imageUrl)) { imageUrls[s.idx - 1] = s.imageUrl; imageShotStatus[s.idx] = 'image_ready'; continue }
     try {
       const url = await generateShotImage(ctx, s, portraits, stylePrefix, h.signal)
       db.updateShot(s.id, { imageUrl: url, status: 'image_ready', error: null })
@@ -118,13 +124,27 @@ export async function runPipeline(ctx: Context, db: ComicDb, episodeId: string, 
 
   // 3) 视频段（首尾帧链式，顺序提交、并行等待；已就绪跳过；审核误杀自动软化重投一次）
   progress(db, runId, 'videos', {})
-  const videoPairs = shots.slice(0, -1).map((s) => ({ shot: s, first: imageUrls[s.idx - 1]!, last: imageUrls[s.idx]! }))
-  const waiters: Promise<{ shot: ShotRow; first: string; last: string; r: VideoWaitResult }>[] = []
+  // 人换了就**断链**：这一段只给首帧，让这一镜自己动，不做跨镜插值。
+  //
+  // 成片的每一段都是「把第 N 镜的画面演变成第 N+1 镜的画面」。两端装着不同的人时，
+  // 模型得在 5~9 秒里凭空长出或抹掉一个人——出来的必然是糊的，而线上实测这种段
+  // 占了绝大多数（某一集 11 段里 9 段如此，且 12 镜全在同一个房间、一次没换景）。
+  // 单图模式段数不变、钱不变（首尾帧与单图同价），画面从「两镜互糊」变成「这一镜在动」。
+  const videoPairs = shots.slice(0, -1).map((s, i) => ({
+    shot: s,
+    first: imageUrls[s.idx - 1]!,
+    last: shouldInterpolate(s.characters, shots[i + 1]!.characters) ? imageUrls[s.idx]! : undefined,
+  }))
+  const waiters: Promise<{ shot: ShotRow; first: string; last: string | undefined; r: VideoWaitResult }>[] = []
   for (const { shot, first, last } of videoPairs) {
     checkpoint(h)
     if (shot.videoUrl) { waiters.push(Promise.resolve({ shot, first, last, r: { ok: true as const, videoUrl: shot.videoUrl, seed: shot.seed != null ? Number(shot.seed) : undefined } })); continue }
     const sub = await submitShotVideo(ctx, first, last, shot.motionPrompt, shot.duration, resolution, h.signal)
-    if (!sub.ok) { db.updateShot(shot.id, { status: 'failed', error: sub.error }); continue }
+    // 提交就被打回时**照样推进 waiters**，不要在这里判死。
+    // 真人照片风控实测多数是在提交这一步当场 HTTP 400 拒绝的，不是等任务跑完才报；
+    // 而下面那套自愈只遍历 results。原先这里直接 continue，等于让最常见的那类失败
+    // 永远碰不到「换画风重出图」——尽管错误文案已经向用户承诺了平台会自动重出。
+    if (!sub.ok) { waiters.push(Promise.resolve({ shot, first, last, r: sub })); continue }
     waiters.push(waitShotVideo(ctx, sub.taskId, VIDEO_TIMEOUT_MIN * 60_000, h.signal).then((r) => ({ shot, first, last, r })))
   }
   const results = await Promise.all(waiters)
@@ -155,14 +175,18 @@ export async function runPipeline(ctx: Context, db: ComicDb, episodeId: string, 
           const newFirst = await generateShotImage(ctx, shot, portraits, style, h.signal)
           db.updateShot(shot.id, { imageUrl: newFirst })
           let newLast: string | undefined = last
-          const tailShot = shots[shot.idx] // idx 为 1 基：shots[idx] 即下一镜（尾帧来源）
+          // 单图模式（last 为空）不要在自愈时把尾帧补回来——那会把一个已经判定
+          // 「两端不是同一批人」的段又变回跨镜插值，等于绕过上面那条断链规则。
+          const tailShot = last === undefined ? undefined : shots[shot.idx] // idx 为 1 基：shots[idx] 即下一镜（尾帧来源）
           if (tailShot) {
             const nl = await generateShotImage(ctx, tailShot, portraits, style, h.signal)
             db.updateShot(tailShot.id, { imageUrl: nl })
             newLast = nl
           }
           const sub3 = await submitShotVideo(ctx, newFirst, newLast, shot.motionPrompt, shot.duration, resolution, h.signal)
-          if (!sub3.ok) { final = sub3; continue }
+          // 重投也可能在提交这一步就被拒。仍是真人照片判定 → 进下一层（动漫化兜底）；
+          // 其它原因（网络、额度）换画风也救不回来，当场收手，别再白烧一轮出图。
+          if (!sub3.ok) { final = sub3; if (!sub3.imagePolicyViolation) break; continue }
           const waited = await waitShotVideo(ctx, sub3.taskId, VIDEO_TIMEOUT_MIN * 60_000, h.signal)
           if (waited.ok || !waited.imagePolicyViolation) { final = waited; break }
           final = waited // 仍被真人照片拒审 → 进入下一层（动漫化兜底）
@@ -185,10 +209,12 @@ export async function runPipeline(ctx: Context, db: ComicDb, episodeId: string, 
     throw new Error('有视频段失败：在右栏「视频段」里点对应那一段的「重出」，再重新生成本集')
   }
 
-  // 4) BGM：合成（总时长≈各镜请求时长和 + 5s 余量）→ 转 mp3 → 上传
+  // 4) BGM：合成（总时长≈各**视频段**请求时长和 + 5s 余量）→ 转 mp3 → 上传
   checkpoint(h)
   progress(db, runId, 'bgm', {})
-  const totalDur = shots.reduce((a, s) => a + s.duration, 0)
+  // 只累加出片的那些镜：videoPairs 是 shots.slice(0,-1)，末镜只当最后一段的终点画面，
+  // 自己不生成视频段。把它的 duration 也算进来，配乐就比画面长了整整一镜（5~9 秒）。
+  const totalDur = shots.slice(0, -1).reduce((a, s) => a + s.duration, 0)
   const bgmWav = join(dir, 'bgm.wav'), bgmMp3 = join(dir, 'bgm.mp3')
   await synthBgm(Math.min(totalDur + 5, 300), bgmWav)
   await ffmpegToMp3(bgmWav, bgmMp3)

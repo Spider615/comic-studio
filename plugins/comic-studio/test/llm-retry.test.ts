@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { generateEpisodeScript } from '../src/llm-script.ts'
 
 const shot = { characters: [] as string[], imagePrompt: 'p', motionPrompt: 'm', duration: 6, subtitleText: 't' }
-const GOOD = JSON.stringify({ title: 'T', logline: 'L', shots: [shot, shot, shot, shot] })
+const GOOD = JSON.stringify({ title: 'T', logline: 'L', shots: Array.from({ length: 8 }, () => shot) })
 
 /** 线上真实撞到的形态：属性名后面是**全角**冒号，报 Expected ':' after property name。 */
 const FULLWIDTH_COLON = GOOD.replace('"logline":', '"logline"：')
-/** 结构合法但业务校验不过：镜数不足 4。 */
+/** 结构合法但业务校验不过：镜数不足 8。 */
 const TOO_FEW_SHOTS = JSON.stringify({ title: 'T', logline: 'L', shots: [shot] })
 
 const INPUT = {
@@ -52,7 +52,7 @@ test('业务校验不过（镜数不足）同样会重来', async () => {
   const r = await generateEpisodeScript(ctx, INPUT as any)
   assert.equal(r.ok, true)
   assert.equal(prompts.length, 2)
-  assert.ok(prompts[1]!.includes('分镜数须在 4~13 之间'))
+  assert.ok(prompts[1]!.includes('分镜数须在 8~13 之间'))
 })
 
 test('连续三次都坏才放弃，并说清是连续失败', async () => {

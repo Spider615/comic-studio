@@ -113,8 +113,15 @@ cp deploy/profile.cordis.patch.yml "$HOME/.dsh/profiles/web/cordis.patch.yml"
 ```sh
 npm run gate                                    # 网关绑 127.0.0.1，前面再套 nginx 管 TLS
 node gateway/server.mjs --mail-test you@x.com   # 上线前先自检发信配置
-npm run gate:test                               # 三份回归：单元 / SMTP 协议 / 端到端
+npm run gate:test                               # 五份回归：单元 / 计量 / SMTP / 端到端 ×2
 ```
+
+网关还管**账**：所有模型调用（方舟出图出片、DeepSeek 对话与写剧本、视觉模型、
+联网搜索）都从实例回到网关再出网，按用户记下用量、按价目表算钱，`/admin` 一张
+表看每个人花了多少、花在哪。计量点放在出网口而不是业务代码里，所以插件一行没
+改，以后加新的生成能力自动过账；真密钥也因此不再下发到用户实例。
+细节、价目表怎么填、以及「这是估算不是账单」那句话的分量，见
+[gateway/README.md](gateway/README.md#计量每个用户花了多少钱花在哪)。
 
 它按登录身份给每个人起一个自己的 `dsh web` 进程、自己的 `$DSH_HOME`，所以会话、
 剧集、素材、SQLite 库互相看不见。**dsh 一行源码都没改**——`$DSH_HOME` 本来就是单根，

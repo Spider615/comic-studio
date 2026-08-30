@@ -19,11 +19,13 @@
  * 网关能探的端点，那是另一件事。
  */
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { connect } from 'node:net'
 import { createRequire } from 'node:module'
 import { join, dirname } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { prepareHome } from './users.mjs'
+import { METER_PREFIX } from './meter/proxy.mjs'
 
 /** 探活间隔。dsh 起一次大约几秒，200ms 一探不会太吵。 */
 const PROBE_INTERVAL_MS = 200
@@ -95,6 +97,19 @@ function probe(port, timeoutMs = 1000) {
 export class Supervisor {
   /** uid → 实例记录。 */
   #instances = new Map()
+  /**
+   * 计量 token → uid。
+   *
+   * 开着计量时，实例拿到的 `ARK_API_KEY` / `DEEPSEEK_API_KEY` 不是真钥匙，
+   * 而是这里现发的一次性随机串。计量代理靠它认出「这次出图是谁点的」。
+   *
+   * 为什么把身份塞进 Authorization 而不是另加一个头：ArkClient 和
+   * dsh-llm-deepseek 的请求头都是写死的，加不了自定义头，但 Authorization
+   * 它们本来就在发。身份和凭据合成一个字段，就没有「忘了带身份」这种分支。
+   *
+   * 实例退休时立刻注销——一个 token 的有效期不长于发它的那个进程。
+   */
+  #meterTokens = new Map()
   /** 已发出去的端口号。防止并发 launch 抢到同一个号，见 #allocatePort。 */
   #reserved = new Set()
   #config
@@ -155,6 +170,14 @@ export class Supervisor {
       throw error
     }
     return { port: instance.port }
+  }
+
+  /**
+   * 计量 token → uid。认不出返回 null。
+   * 计量代理每个请求都会问一次。
+   */
+  resolveMeterUid(token) {
+    return this.#meterTokens.get(token) ?? null
   }
 
   /** 记一次活动。每个被代理的请求都调，用来算空闲。 */
@@ -228,6 +251,7 @@ export class Supervisor {
     const { uid } = instance
     const home = await prepareHome(this.#config, uid)
     const port = await this.#allocatePort()
+    const meterEnv = this.#meterEnv(instance)
 
     const child = spawn(process.execPath, [
       this.#dshEntry, 'web', '--no-open', '--host', '127.0.0.1', '--port', String(port),
@@ -249,6 +273,9 @@ export class Supervisor {
         MENGXU_LOGOUT_PATH: LOGOUT_PATH,
         MENGXU_WHOAMI_PATH: WHOAMI_PATH,
         MENGXU_PASSWORD_PATH: PASSWORD_PATH,
+        // **必须排在 passthroughEnv 后面**：它要顶掉那份里的真密钥。
+        // 顺序反了的表现是「一切正常，就是一条账都没有」——最难发现的那种坏法。
+        ...meterEnv,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -267,6 +294,7 @@ export class Supervisor {
       exited ??= reason
       instance.state = 'dead'
       this.#reserved.delete(port)
+      if (instance.meterToken) this.#meterTokens.delete(instance.meterToken)
       // 只有当这个记录还是"当前"记录时才删——避免把后来重建的那个误删。
       if (this.#instances.get(uid) === instance) this.#instances.delete(uid)
     }
@@ -292,6 +320,34 @@ export class Supervisor {
     } catch (error) {
       this.#reserved.delete(port)
       throw error
+    }
+  }
+
+  /**
+   * 这个实例的计量环境变量。计量关掉时返回空对象——那时实例照旧从
+   * passthroughEnv 拿到真密钥直连上游，行为跟这次改动之前完全一样。
+   *
+   * base URL 指回环而不是 publicOrigin：实例跟网关在同一台机器上，走回环
+   * 既不出网也不吃 TLS，而且 publicOrigin 前面通常还有一层 nginx——让实例
+   * 的每一次出图都绕一圈公网入口是没有理由的。
+   */
+  #meterEnv(instance) {
+    if (!this.#config.meter?.enabled) return {}
+    const token = randomBytes(32).toString('hex')
+    instance.meterToken = token
+    this.#meterTokens.set(token, instance.uid)
+    const origin = `http://127.0.0.1:${this.#config.port}${METER_PREFIX}`
+    return {
+      ARK_API_KEY: token,
+      DEEPSEEK_API_KEY: token,
+      ARK_BASE_URL: `${origin}/ark`,
+      DEEPSEEK_BASE_URL: `${origin}/deepseek`,
+      // 联网搜索是**另一个**基址变量（dsh-web-search-deepseek 的
+      // SEARCH_BASE_URL_ENV）。漏掉这一条，web_search 工具就绕过计量直连
+      // 官方端点——而且因为它跟对话共用 DEEPSEEK_API_KEY，实例手上那个
+      // token 会被上游当成无效密钥，表现是「搜索功能坏了」而不是「没记账」。
+      // 当前 chat-lockdown 没放行 web_search，但这条要先备着。
+      DEEPSEEK_SEARCH_BASE_URL: `${origin}/deepseek-search`,
     }
   }
 

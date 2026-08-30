@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { animeStylePrefix, cinematicPrefix, explainPortraitError, isImagePolicyRejection, isRealPersonRejection, softenMotionPrompt } from '../src/ark-adapter.ts'
+import { animeStylePrefix, cinematicPrefix, explainPortraitError, isImagePolicyRejection, isRealPersonRejection, softenMotionPrompt, videoFailure } from '../src/ark-adapter.ts'
 
 test('真人照片拒审判别', () => {
   const real = 'The request failed because the input image \'content[1]\' \'content[2]\' may contain real person. (InputImageSensitiveContentDetected.PrivacyInformation)'
@@ -66,4 +66,30 @@ test('定妆图失败的提示要指名道姓、给出可操作的下一步', ()
   assert.ok(plain.includes('苏念'))
   assert.ok(plain.includes('网络超时'))
   assert.ok(!plain.includes('换画风没用'))
+})
+
+
+// ── 提交期风控必须带标志 ────────────────────────────────────────────────
+// 线上实测：真人照片拒审多数是**提交视频任务那一刻**当场 HTTP 400 打回的，
+// 不是等任务跑完才报。而 pipeline 的自愈只认这两个标志——提交期漏了标志，
+// 「换画风重出图」就永远不会发生，尽管错误文案已经这么承诺过用户了。
+test('videoFailure：真人照片拒审带 imagePolicyViolation，不带 policyViolation', () => {
+  const f = videoFailure(INPUT_REALPERSON)
+  assert.equal(f.ok, false)
+  assert.equal(f.imagePolicyViolation, true)
+  assert.equal(f.policyViolation, false)
+  assert.match(f.error, /疑似真人照片/)
+})
+
+test('videoFailure：文字类风控带 policyViolation，不带 imagePolicyViolation', () => {
+  const f = videoFailure('OutputVideoSensitiveContentDetected.PolicyViolation something')
+  assert.equal(f.imagePolicyViolation, false)
+  assert.equal(f.policyViolation, true)
+})
+
+test('videoFailure：普通错误两个标志都不带，文案原样透出', () => {
+  const f = videoFailure('网络超时')
+  assert.equal(f.imagePolicyViolation, false)
+  assert.equal(f.policyViolation, false)
+  assert.equal(f.error, '网络超时')
 })

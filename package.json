@@ -12,7 +12,8 @@
     "dump-config": "dsh --profile web --dump-config",
     "sessions": "node scripts/sessions.mjs",
     "gate": "set -a && . ./.env && set +a && node gateway/server.mjs",
-    "gate:test": "node gateway/test/run.mjs"
+    "gate:test": "node gateway/test/run.mjs",
+    "meter:reprice": "node scripts/meter-reprice.mjs"
   },
   "dependencies": {
     "@deepseek-ai/dsh": "0.1.1-rc.2",
