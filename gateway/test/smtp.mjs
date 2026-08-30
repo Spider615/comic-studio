@@ -25,7 +25,26 @@ import { sendMail, SmtpError } from '../mailer/smtp.mjs'
  */
 const CERT = join(tmpdir(), 'mengxu-test-cert.pem')
 const KEY = join(tmpdir(), 'mengxu-test-key.pem')
-if (!existsSync(CERT) || !existsSync(KEY)) {
+/**
+ * 证书**过期了也要重签**，不能只判文件在不在。
+ *
+ * 只判存在的版本是个每两天准时响一次的闹钟：`-days 2` 的自签证书缓存在
+ * $TMPDIR 里，两天后所有 TLS 用例一起变红，报的是 `certificate has expired`
+ * ——一条跟被测代码毫无关系的错。踩过一次，现象是「上午跑全绿，下午同一份
+ * 代码九条失败」，而中间什么都没改。
+ *
+ * 判据留 1 小时余量：跑到一半才过期比一开始就过期更难看懂。
+ */
+const certUsable = () => {
+  if (!existsSync(CERT) || !existsSync(KEY)) return false
+  try {
+    const out = execFileSync('openssl', ['x509', '-in', CERT, '-noout', '-enddate'], { encoding: 'utf8' })
+    const at = Date.parse(out.replace(/^notAfter=/, '').trim())
+    return Number.isFinite(at) && at - Date.now() > 3600_000
+  } catch { return false }   // 读不出来就当它不能用，重签一次很便宜
+}
+
+if (!certUsable()) {
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes',
     '-keyout', KEY, '-out', CERT, '-days', '2',
     '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { stdio: 'ignore' })
